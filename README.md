@@ -15,41 +15,135 @@ Everything runs **locally** against models already on your machine. No cloud, no
 accounts, no telemetry. The backend is **pure Python standard library** — there is
 nothing to `pip install`.
 
-> **This is v2.0.** It is self-contained: clone, run `./install.sh`, start
-> the server. Nothing from v1 is required (v1 stays available as the
-> `v1.0.0` tag). What v2 adds: **parallel users**, **real benchmark
-> datasets** with deterministic graders (HumanEval, MMLU, Exercism, RULER,
-> BFCL-style, a terminal task), **llama.cpp with native MTP**, **one model
-> folder for every engine** (the Hugging Face cache — MTPLX included), a
-> **memory-based capacity planner** that shows its formula, a
-> **Benchmarks** tab that compares engines, models and harnesses like for
-> like across every saved run, repeat statistics (p50/p90/p99) and an
-> optional **memory guard**. Full list: [CHANGELOG](CHANGELOG.md).
->
-> **New since the v2 preview** (all in the [CHANGELOG](CHANGELOG.md)):
-> - **Setup tab** — detects your Mac, recommends models for its memory,
->   shows what is installed and downloads or installs what you confirm (or
->   gives you the exact command).
-> - **Thinking level** (Low / Medium / High) chosen in the Run tab and
->   applied the same way on every engine and every harness; nothing in
->   `config.json`.
-> - **Agents can't cheat** — a macOS sandbox hides answer keys, the grader,
->   results, other copies of benchtest, archives and other harnesses'
->   state; a cell whose tool output shows answer-key content is left out of
->   scores. Startup proves it on your Mac.
-> - **One sampler for everyone** — temperature, top_p 0.95 and top_k 20
->   sent by every harness.
-> - **Per-cell History and Explain** — compare a cell with its like-for-like
->   runs, and have a local model explain the differences.
-> - **Honest speed** — the headline is the engine's own generation speed;
->   the old tokens-over-wall-time figure is shown as "Effective tok/s".
-> - **Published baseline** — four clean runs (Low and Medium thinking,
->   single-user and 5 parallel users) on identical code: see
->   [RESULTS.md](RESULTS.md).
+**Contents** · Start here: [What's new in v2](#whats-new-in-v2) · [Quick start](#quick-start--set-up-with-the-setup-wizard) · [Headline results](#headline-results-apple-m5-max-128-gb--the-v20-baseline) · [What it measures](#what-it-measures) · [Benchmark tasks](#benchmark-tasks--real-datasets-proven-graders) · [The Benchmarks tab](#the-benchmarks-tab) · [Documentation](#documentation)
+
+Reference: [Prerequisites](#prerequisites) · [Configuration](#configuration) · [Ports](#ports) · [How a run works](#how-a-run-works) · [Running tasks in parallel](#running-tasks-in-parallel-optional) · [Capacity planner](#capacity-planner--how-many-parallel-users-fit) · [Known engine limits](#known-engine-limits--memory-under-parallel-load) · [Project layout](#project-layout)
+
+Community: [Contributing results](#contributing-results--run-it-on-your-mac) · [Shape v3](#shape-v3--vote-on-what-we-benchmark-next) · [Roadmap](#roadmap)
 
 ---
 
-![benchtest Benchmarks tab — engines compared on one model, engine × task heat map, models per engine, harness comparison](assets/benchmarks-tab.png)
+## What's new in v2
+
+v2 is self-contained: clone, run `./install.sh`, start the server. Nothing
+from v1 is required (v1 stays available as the `v1.0.0` tag). Full list:
+[CHANGELOG](CHANGELOG.md).
+
+**Since v1**
+
+- **Parallel users** — real multi-user load on every engine.
+- **Real benchmark datasets** with deterministic graders (HumanEval, MMLU,
+  Exercism, RULER, BFCL-style, a terminal task).
+- **llama.cpp with native MTP**.
+- **One model folder for every engine** (the Hugging Face cache — MTPLX
+  included).
+- A **memory-based capacity planner** that shows its formula.
+- A **Benchmarks** tab that compares engines, models and harnesses like for
+  like across every saved run.
+- Repeat statistics (p50/p90/p99) and an optional **memory guard**.
+
+**New since the v2 preview**
+
+- **Setup tab** — detects your Mac, recommends models for its memory,
+  shows what is installed and downloads or installs what you confirm (or
+  gives you the exact command).
+- **Thinking level** (Low / Medium / High) chosen in the Run tab and
+  applied the same way on every engine and every harness; nothing in
+  `config.json`.
+- **Agents can't cheat** — a macOS sandbox hides answer keys, the grader,
+  results, other copies of benchtest, archives and other harnesses'
+  state; a cell whose tool output shows answer-key content is left out of
+  scores. Startup proves it on your Mac.
+- **One sampler for everyone** — temperature, top_p 0.95 and top_k 20
+  sent by every harness.
+- **Per-cell History and Explain** — compare a cell with its like-for-like
+  runs, and have a local model explain the differences.
+- **Honest speed** — the headline is the engine's own generation speed;
+  the old tokens-over-wall-time figure is shown as "Effective tok/s".
+- **Published baseline** — four clean runs (Low and Medium thinking,
+  single-user and 5 parallel users) on identical code: see
+  [RESULTS.md](RESULTS.md).
+
+## Quick start — set up with the Setup wizard
+
+```bash
+# 1. Get the code
+git clone https://github.com/gitmlxbench/benchtest.git
+cd benchtest
+
+# 2. Check prerequisites + seed config.json
+./install.sh
+
+# 3. Start the server — no config editing needed on the default path
+#    (config.json is only for custom start commands, ports, or model-set presets)
+python3 server.py            # or: make run
+#    ➜ Open http://localhost:7090
+
+# 4. New here? Open the Setup tab: it detects your Mac, recommends models
+#    for its memory, shows what's installed and downloads or installs what
+#    you confirm (or gives you the exact command to run yourself)
+```
+
+**The Setup tab** (the wizard) walks you through four steps. Every download
+or install happens only after you confirm it, and each step also shows the
+Terminal command if you'd rather run it yourself:
+
+1. **Know your Mac** — chip, memory, GPU cores, memory bandwidth and free
+   disk, read for you.
+2. **Pick models for your memory** — only models that fit this Mac are
+   recommended.
+3. **Install the engines and harnesses you want** — install only what you
+   need (see [Prerequisites](#prerequisites) for the full list).
+4. **Use the models and do a first run** — a short check on Tetris and the
+   two speed probes.
+
+Step by step, with the same choices the Setup tab offers: **[SETUP.md](SETUP.md)**.
+
+Then in the browser: pick a model per engine, tick harnesses and tasks, and press
+**Run**.
+
+> **First run tip:** every engine's folder defaults to your Hugging Face cache, and
+> each dropdown lists only the formats that engine loads (GGUF for llama.cpp,
+> MTPLX builds for MTPLX, MLX safetensors for the rest). **Validate** checks the
+> model is servable and fits this Mac before you run.
+
+**Already have one framework (e.g. OMLX) and a model downloaded?**
+You're three commands from a run — no config editing needed on the
+default path: `./install.sh` → `python3 server.py` → open
+`http://localhost:7090`, pick your model in the dropdown, tick tasks,
+Run. (Editing `config.json` is only for custom start commands, ports, or
+model-set presets.)
+
+## Headline results (Apple M5 Max, 128 GB) — the v2.0 baseline
+
+Four clean runs on identical code — Low and Medium thinking, single-user
+and 5 parallel users — on Qwen3.8-Flash-Next, 5 engines × 6 harnesses × 5
+tasks each (600 cells). Full tables, settings and the cells that did not
+finish: **[RESULTS.md](RESULTS.md)**. Your Mac will differ — run it.
+
+| Engine | Gen tok/s, single-user (Low · Medium) | Total tok/s, 5 users (Low · Medium) | Mean QA (Low · Medium, single-user) |
+|---|---|---|---|
+| **OMLX** | 123.9 · 114.1 | 89.2 · 89.8 | 93 · 98 |
+| **MTPLX** | 108.7 · 99.9 | 85.2 · 92.5 | 96 · 98 |
+| **MLX-Serve** | 128.6 · 110.8 | 89.3 · 99.2 | 96 · 98 |
+| **llama.cpp** (MTP, GGUF) | 69.6 · 67.7 | 59.8 · 59.0 | 92 · 95 |
+| **MLX-VLM** | 42.0 · 40.5 | 33.6 · 15.4 | 93 · 88 |
+
+What the data says: **Medium thinking lifts MMLU (~80 → 94) but not code**
+— HumanEval drops when cells think until they run out of output or time,
+and Medium costs 3–14% generation speed. **MLX-VLM thinks far longer at
+Medium** than the other engines on the same model and accounts for most
+unfinished cells. With 5 parallel users OMLX, MTPLX and MLX-Serve keep a
+total of ~85–100 tok/s.
+
+**Positioning**: raw-performance Apple-Silicon benchmarks exist
+([apple-silicon-llm-bench](https://github.com/john-rocky/apple-silicon-llm-bench));
+agent-harness leaderboards exist for cloud APIs. benchtest is the cross:
+**local serving frameworks × real agent harnesses × real build artifacts,
+on one Mac** — the "which framework should serve this model, and does the
+harness change the outcome?" tool.
+
+Screenshot of the Benchmarks tab (engines compared on one model, engine × task heat map, models per engine, harness comparison): **[assets/benchmarks-tab.png](assets/benchmarks-tab.png)**
 
 ## What it measures
 
@@ -72,6 +166,16 @@ chart (generation / effective / prefill speed, energy and J/token per framework
 across harnesses), and a "winning combo" (best usable result, soonest). Every completed run is saved to `runs/*.json` for later comparison.
 
 ## Benchmark tasks — real datasets, proven graders
+
+**The task suite** — five tasks make up the published baseline: `tetris`
+(an interactive game built from one prompt), **HumanEval** (all 164
+problems), **MMLU** (40 stratified questions) and two speed probes (prefill
+8K→one word, decode →1,200 lines). The other tasks above (Exercism, RULER,
+BFCL-style, the terminal fix, code review) and **✏️ Custom prompt** are
+there to run on your own. Every done cell gets a **QA score** (`qa.py`):
+deterministic grading — the official HumanEval checks, the MMLU answer
+key, the probe checks, and structural checks of the Tetris artifact — with
+the breakdown one hover away.
 
 | Task | Data | Grading | Proof the grader works |
 |---|---|---|---|
@@ -106,100 +210,6 @@ got). HumanEval/MMLU/Exercism are the real industry datasets; the remaining
 three are format-faithful samples until their full harnesses land (SWE-bench
 and Terminal-Bench need per-instance environments — tracked as the next
 step).
-
-## Known engine limits — memory under parallel load
-
-**Qwen3.8-Flash-Next on MLX-VLM and MLX-Serve: no measured SSD offload.**
-The Flash-Next build is ~100 GB on disk. OMLX offloads to SSD and settles
-at ~72 GB resident; MLX-VLM and MLX-Serve have no such offload measurement,
-so the planner assumes the full size stays in RAM — and warns on any engine
-in that state. The dashboard shows that amber warning on every engine
-running Flash-Next without a measured-resident record. Measured evidence
-from this machine (M5 Max, 128 GB), 9-user parallel run of 2026-11-11:
-
-| Phase | Peak RAM | Outcome |
-|---|---|---|
-| OMLX (9 users) | 121.4 GB of the 121.6 GB ceiling | survived — degraded, kept serving |
-| MTPLX (9 users) | 116.9 GB + 10 engine OOM-shed events | survived — shed requests (valid results) |
-| MLX-VLM + Flash-Next (9 users) | — log ends mid-stream | **kernel panic, machine rebooted** |
-
-Engines are *supposed* to slow down or refuse requests under load — benchtest
-records that as the measurement and never blocks a run for it. The one
-exception is when the whole machine is about to die, which no engine can
-survive:
-
-- For big parallel runs, prefer **OMLX for Flash-Next**, or run a **27B
-  build on MLX-VLM**. The dashboard's planner table shows an amber warning
-  on the MLX-VLM row whenever Flash-Next is selected there.
-- **Memory guard** (watchdog + inter-engine drain) is **off by default** —
-  a dashboard toggle enables it per run, and the choice is recorded as
-  `memory_guard` in every run JSON. When on, during multi-user runs only, it watches hard-free
-  RAM and stops the run *gracefully* — saving every completed cell to
-  `runs/` — when free memory stays under ~2% for ~96 s with cells actively
-  executing. It is deliberately lazy: compressed memory, swap, prefill
-  waves, and engines shedding requests are all valid results and never
-  trigger it; single-user runs and the model-load phase are exempt. When
-  on, it also drains the previous engine's memory (up to 90 s) between
-  frameworks. A run stopped this way is marked `"watchdog_stop": true`.
-
-pi and opencode run in their structured JSON event modes (`--mode json` /
-`--format json`) — the same event stream their TUIs render — so the Live
-Harness Activity feed shows real agent narration: tool calls with target
-paths, thinking phases, chat replies, and per-step token counts. Their token totals are the
-model's exact output tokens (not word-count estimates); when the engine
-counted more for the cell (an agent stopped at the time limit reports only
-the steps it finished), the engine's count is used. Sibling files an
-agent writes next to its HTML (e.g. `app.js`) are inlined into the collected
-artifact so the Artifacts links show what was actually built.
-
----
-
-## Headline results (Apple M5 Max, 128 GB) — the v2.0 baseline
-
-Four clean runs on identical code — Low and Medium thinking, single-user
-and 5 parallel users — on Qwen3.8-Flash-Next, 5 engines × 6 harnesses × 5
-tasks each (600 cells). Full tables, settings and the cells that did not
-finish: **[RESULTS.md](RESULTS.md)**. Your Mac will differ — run it.
-
-| Engine | Gen tok/s, single-user (Low · Medium) | Total tok/s, 5 users (Low · Medium) | Mean QA (Low · Medium, single-user) |
-|---|---|---|---|
-| **OMLX** | 123.9 · 114.1 | 89.2 · 89.8 | 93 · 98 |
-| **MTPLX** | 108.7 · 99.9 | 85.2 · 92.5 | 96 · 98 |
-| **MLX-Serve** | 128.6 · 110.8 | 89.3 · 99.2 | 96 · 98 |
-| **llama.cpp** (MTP, GGUF) | 69.6 · 67.7 | 59.8 · 59.0 | 92 · 95 |
-| **MLX-VLM** | 42.0 · 40.5 | 33.6 · 15.4 | 93 · 88 |
-
-What the data says: **Medium thinking lifts MMLU (~80 → 94) but not code**
-— HumanEval drops when cells think until they run out of output or time,
-and Medium costs 3–14% generation speed. **MLX-VLM thinks far longer at
-Medium** than the other engines on the same model and accounts for most
-unfinished cells. With 5 parallel users OMLX, MTPLX and MLX-Serve keep a
-total of ~85–100 tok/s.
-
-**Positioning**: raw-performance Apple-Silicon benchmarks exist
-([apple-silicon-llm-bench](https://github.com/john-rocky/apple-silicon-llm-bench));
-agent-harness leaderboards exist for cloud APIs. benchtest is the cross:
-**local serving frameworks × real agent harnesses × real build artifacts,
-on one Mac** — the "which framework should serve this model, and does the
-harness change the outcome?" tool.
-
-**The task suite** — five tasks make up the published baseline: `tetris`
-(an interactive game built from one prompt), **HumanEval** (all 164
-problems), **MMLU** (40 stratified questions) and two speed probes (prefill
-8K→one word, decode →1,200 lines). The other tasks above (Exercism, RULER,
-BFCL-style, the terminal fix, code review) and **✏️ Custom prompt** are
-there to run on your own. Every done cell gets a **QA score** (`qa.py`):
-deterministic grading — the official HumanEval checks, the MMLU answer
-key, the probe checks, and structural checks of the Tetris artifact — with
-the breakdown one hover away.
-
-Then in the browser: pick a model per engine, tick harnesses and tasks, and press
-**Run**.
-
-> **First run tip:** every engine's folder defaults to your Hugging Face cache, and
-> each dropdown lists only the formats that engine loads (GGUF for llama.cpp,
-> MTPLX builds for MTPLX, MLX safetensors for the rest). **Validate** checks the
-> model is servable and fits this Mac before you run.
 
 ## The Benchmarks tab
 
@@ -253,99 +263,19 @@ model (OMLX by default, or any engine you pick; the others are stopped so it
 fits in memory) and asks it to compare this run with its history, from the
 saved run data only. Nothing leaves your Mac.
 
+## Documentation
+
+- **[RESULTS.md](RESULTS.md)** — the v2.0 baseline: Low vs Medium thinking, single-user vs 5 parallel users.
+- **[CHANGELOG.md](CHANGELOG.md)** — everything new in v2 and every fix since.
+- **[SETUP.md](SETUP.md)** — first setup on any M-series Mac: which models fit, what to install, a first run.
+- **[METHODOLOGY.md](METHODOLOGY.md)** — every metric and grader, the proof suite, known limits.
+- **[ARCHITECTURE.md](ARCHITECTURE.md)** — full system diagram (Mermaid) + data flow.
+- **[CONFIG.md](CONFIG.md)** — every config key, explained.
+- **[TROUBLESHOOTING.md](TROUBLESHOOTING.md)** — common failures and fixes.
+
 ---
 
-## Roadmap
-
-**v1.0.0 (archived, tag `v1.0.0`)** — the single-user release: OMLX, MTPLX,
-MLX-VLM, MLX-Serve plus vLLM, six harnesses, the built-in task suite,
-per-cell metrics and reliability QA. Not needed for v2.
-
-**v2.0 (current)** — parallel users, the real benchmark datasets,
-llama.cpp (native MTP, GGUF per quant) replacing vLLM (it could not load
-the Qwen MTP builds these benchmarks run), one shared model folder, the
-capacity planner, the Benchmarks comparison tab, repeat statistics, and the
-optional memory guard.
-
-**Next on the ballot.**
-- **Ollama (llama-server)** as a first-class framework
-- **SWE-bench / Terminal-Bench** proper (per-instance environments — the
-  format-faithful samples ship today)
-- **A public cross-chip results set (M1–M5)** — the leaderboard and
-  shareable bundles ship in v2; it fills as community runs arrive (see
-  [Contributing results](#contributing-results--run-it-on-your-mac))
-
-**Future releases.** More agent harnesses as the ecosystem grows, and
-richer aggregate statistics across community submissions. benchtest is a
-clone-and-run tool — it is not packaged on PyPI and has no runtime
-dependencies to install.
-
-## Contributing results — run it on your Mac
-
-The published numbers are one machine; yours will differ, and that's the
-point. Run benchtest on your Mac (16 / 32 / 64 / 128 GB — the model
-picker only offers models that fit your RAM). For a short first result, tick
-a few quick tasks (the two probes, MMLU, BFCL) and one engine.
-
-Then open **Previous results**, click **Share** on the run, and add the
-saved bundle to [`community-results/`](community-results/) in a folder named
-`<github-user>-<machine>` with a pull request. A bundle records the chip,
-RAM, macOS, each engine's version, model and start command, the settings and
-every cell's numbers and scores. It contains no model output, file paths or
-user names, and carries a sha256 of its content. Merged bundles appear on the
-**public leaderboard**, which `scripts/build_leaderboard.py` builds and
-`.github/workflows/leaderboard.yml` publishes to GitHub Pages (enable Pages
-once: Settings → Pages → Source: GitHub Actions).
-
-## Shape v3 — vote on what we benchmark next
-
-The framework list (Ollama, LM Studio, vLLM-for-Qwen-MTP when upstream
-supports it) is the starting ballot, not the limit. **Voting is open** in the
-**[Vote](https://github.com/gitmlxbench/benchtest/discussions/1)** GitHub Discussion:
-
-- 🗳️ **Vote by reaction**: each candidate framework / model family /
-  harness is its own comment in the Discussion — add a 👍 to everything
-  you want benchmarked. One reaction per comment = one vote; the tally
-  is the comment's reaction count.
-- ✍️ **Write-ins welcome**: don't see your pick? Add it as a new comment
-  in the right category (framework / model / harness) and others can
-  vote on it too.
-- 📊 **Tallies steer the roadmap**: we pick up the top vote-getters for
-  each milestone, in order, and edit the Roadmap above when a pick
-  moves into development.
-
-Anything with an OpenAI-compatible `/v1` endpoint and a CLI-launchable
-server is eligible; the bar for inclusion is that a community member can
-reproduce the numbers on their own machine.
-
-**Already have one framework (e.g. OMLX) and a model downloaded?**
-You're three commands from a run — no config editing needed on the
-default path: `./install.sh` → `python3 server.py` → open
-`http://localhost:7090`, pick your model in the dropdown, tick tasks,
-Run. (Editing `config.json` is only for custom start commands, ports, or
-model-set presets.)
-
-## Quick start
-
-```bash
-# 1. Get the code
-git clone https://github.com/gitmlxbench/benchtest.git
-cd benchtest
-
-# 2. Check prerequisites + seed config.json
-./install.sh
-
-# 3. Start the server — no config editing needed on the default path
-#    (config.json is only for custom start commands, ports, or model-set presets)
-python3 server.py            # or: make run
-#    ➜ Open http://localhost:7090
-
-# 4. New here? Open the Setup tab: it detects your Mac, recommends models
-#    for its memory, shows what's installed and downloads or installs what
-#    you confirm (or gives you the exact command to run yourself)
-```
-
-Step by step, with the same choices the Setup tab offers: **[SETUP.md](SETUP.md)**.
+# Reference
 
 ## Prerequisites
 
@@ -434,7 +364,26 @@ Step by step, with the same choices the Setup tab offers: **[SETUP.md](SETUP.md)
 
 `install.sh` checks all of the above and tells you exactly what's missing.
 
----
+## Configuration
+
+All machine-specific settings live in **`config.json`** (seeded from
+`config.example.json` on first run). The important knobs:
+
+| Key | What it does |
+|-----|--------------|
+| `host` / `port` | Where the web UI listens. Keep `host: 127.0.0.1` unless you know why you'd expose it. |
+| `frameworks.<id>.model` | The model id that framework serves / should serve. |
+| `frameworks.<id>.model_source` | Which model format the engine loads — all from the HF cache: `hf` (MLX safetensors), `mtplx` (MTPLX builds), or `gguf` (llama.cpp, per quant). Controls which models the picker offers for that engine. |
+| `frameworks.<id>.start_cmd` | The exact command to cold-start that framework's server. Placeholders: `{model}`, `{repo}`, `{model_path}`, `{mtplx_model}` (MTPLX: the repo's HF-cache snapshot path, else the repo id), `{hf_spec}` (llama.cpp: serve the local GGUF when cached, else `-hf repo:quant`), `{draft}`, `{draft_path}`, `{ctx}`, `{ctx_total}`, `{max_tokens}`, `{slots}`, `{reasoning}`. |
+| `frameworks.<id>.port` | The port that framework's server listens on. |
+| `frameworks.<id>.ctx_tokens` | Configured context window (used for compatibility scoring + ctx-fill %). |
+| `frameworks.<id>.model_gb` | Fallback weight size in GB, used only when the model is not on disk (the real size is read from the files). |
+| `frameworks.<id>.overhead_gb` | Optional: engine runtime overhead for the capacity planner (defaults: 2–3 GB per engine). |
+| `route_via_proxy` | Route agent harnesses through the local measurement proxy (adds per-request PP/TGS/TTFT to agent rows). |
+| `hart_path` | Path to the `hart` agentic harness script. Defaults to the bundled `./hart/hart.py`. |
+
+See **[CONFIG.md](CONFIG.md)** for the full reference and **[ARCHITECTURE.md](ARCHITECTURE.md)**
+for how it all fits together.
 
 ## Ports
 
@@ -481,29 +430,85 @@ Notes:
 - Output caps are server-side *defaults* — harness per-request limits
   (e.g. pi's 32K) still win.
 
-## Configuration
+## How a run works
 
-All machine-specific settings live in **`config.json`** (seeded from
-`config.example.json` on first run). The important knobs:
+1. For each selected **framework** (in order):
+   - Start its server (or reuse one already healthy on its port).
+   - Wait for its `/v1/models` endpoint to answer.
+   - For each selected **harness**, run the task and record the cell.
+   - Shut the server down (SIGTERM → SIGKILL) before moving on.
+2. Results stream to the dashboard live; the full run is saved to `runs/`.
 
-| Key | What it does |
-|-----|--------------|
-| `host` / `port` | Where the web UI listens. Keep `host: 127.0.0.1` unless you know why you'd expose it. |
-| `frameworks.<id>.model` | The model id that framework serves / should serve. |
-| `frameworks.<id>.model_source` | Which model format the engine loads — all from the HF cache: `hf` (MLX safetensors), `mtplx` (MTPLX builds), or `gguf` (llama.cpp, per quant). Controls which models the picker offers for that engine. |
-| `frameworks.<id>.start_cmd` | The exact command to cold-start that framework's server. Placeholders: `{model}`, `{repo}`, `{model_path}`, `{mtplx_model}` (MTPLX: the repo's HF-cache snapshot path, else the repo id), `{hf_spec}` (llama.cpp: serve the local GGUF when cached, else `-hf repo:quant`), `{draft}`, `{draft_path}`, `{ctx}`, `{ctx_total}`, `{max_tokens}`, `{slots}`, `{reasoning}`. |
-| `frameworks.<id>.port` | The port that framework's server listens on. |
-| `frameworks.<id>.ctx_tokens` | Configured context window (used for compatibility scoring + ctx-fill %). |
-| `frameworks.<id>.model_gb` | Fallback weight size in GB, used only when the model is not on disk (the real size is read from the files). |
-| `frameworks.<id>.overhead_gb` | Optional: engine runtime overhead for the capacity planner (defaults: 2–3 GB per engine). |
-| `route_via_proxy` | Route agent harnesses through the local measurement proxy (adds per-request PP/TGS/TTFT to agent rows). |
-| `hart_path` | Path to the `hart` agentic harness script. Defaults to the bundled `./hart/hart.py`. |
+Frameworks are run **one at a time** so they never compete for RAM/GPU. You can
+**Stop** a run at any time — in-flight work is killed and partial results are kept.
 
-See **[CONFIG.md](CONFIG.md)** for the full reference and **[ARCHITECTURE.md](ARCHITECTURE.md)**
-for how it all fits together.
+**Max task run time.** A *cell* is one framework × harness × task
+combination. Every cell gets a hard wall-clock cap (default **2 h**, set in
+the dashboard's *Max task run time (min)* field; clamped 1 min–6 h):
+if the harness is still working when the cap hits, it is stopped, any
+artifact it already wrote is kept, and the cell is recorded as an error row
+(`timeout after ...s`). This keeps one stuck cell from blocking a multi-day
+campaign, and the timeouts themselves are honest data — a slow framework
+burning the full budget is a real result. Agent harnesses budget their
+per-call limits to fit inside the cap (e.g. hart splits it into 2–3 calls).
+**Agents run offline and blind to the answers.** Every agent harness runs
+under a macOS sandbox that lets it write only to its own cell folder, reach
+only the engines on localhost (no internet, no dashboard API) and never read
+benchtest's answer keys, grader, code, results, logs, other agents' cells,
+the Hugging Face datasets cache or installed benchmark packages. Nothing in a run downloads anything; whatever a task needs
+ships with the tool. Startup proves this on your Mac and refuses agent cells
+if it can't. Any cell whose agent still reaches one of those places is
+flagged and left out of scores.
 
----
+LONG tasks, and HumanEval (all 164 problems in one cell), use the separate
+*Long-task run time (min)* cap instead (default **45 min**). HumanEval takes only the longer limit; like every task it runs at the
+run's Thinking level.
 
+pi and opencode run in their structured JSON event modes (`--mode json` /
+`--format json`) — the same event stream their TUIs render — so the Live
+Harness Activity feed shows real agent narration: tool calls with target
+paths, thinking phases, chat replies, and per-step token counts. Their token totals are the
+model's exact output tokens (not word-count estimates); when the engine
+counted more for the cell (an agent stopped at the time limit reports only
+the steps it finished), the engine's count is used. Sibling files an
+agent writes next to its HTML (e.g. `app.js`) are inlined into the collected
+artifact so the Artifacts links show what was actually built.
+
+## Running tasks in parallel (optional)
+
+Tick **Run parallel tasks** next to Run Benchmark and the SELECTED tasks
+run **concurrently** as separate user sessions against each framework
+instead of in order (a single task is just a normal run). Frameworks still
+run one after another (RAM isolation), but within a framework the sessions
+share the engine the way real users would.
+
+- **Users = ticked tasks by default**; the *Parallel users* field decouples
+  them — set 8 users over 2 ticked tasks and the sessions cycle the task
+  list, which is how a 1→64 concurrency sweep is run (the load path
+  handles 64 users at 96% efficiency; measured, not assumed).
+- **Single user / Parallel users** is a choice next to the Run button, with
+  a **Context per user** selector beside it (16K–256K). Every engine is
+  started with that window, and the reply cap is kept within it (at most
+  64K). Parallel runs default to 64K per user; single-user runs default to
+  the model set's own window. The *Parallel users* panel estimates how many
+  users fit at the selected size (KV memory scales with users × context;
+  Qwen3.8 is hybrid — 1 in 4 layers keeps KV — so a 27B session costs
+  ~4 GB at 64K). Tasks can carry their own smaller output cap (RULER
+  answers 4 numbers in 4K), and RULER needs at least a 64K window.
+- **Repeats** (1–5) re-run every cell; 2+ unlocks p50/p90/p99 statistics.
+- Slot-aware engines scale automatically: llama.cpp starts as
+  `--parallel N -c {ctx_total}`, OMLX pins `--max-concurrent-requests`,
+  MTPLX `--max-active-requests`, MLX-VLM `--max-num-seqs`. Every start
+  command is typed into the Live Harness Activity at engine start, so the
+  parallel setup is visible verbatim.
+
+Per-user rows record each session's latency/tok/s/QA; because the streams
+share the engine, server-side PP/TGS are recorded once per phase as an
+aggregate (`phase_agg` on each row). A parallel run starts every framework
+at the run's Thinking level. MTPLX note: its default scheduler is
+*serial* MTP (the vendor's measurements favor it for prefill-heavy agent
+loads) — to benchmark true batched MTP, set `--batching-preset agent` (or
+`--scheduler-mode mtp_batch`) in the framework's start command and re-run.
 
 ## Capacity planner — how many parallel users fit
 
@@ -543,78 +548,40 @@ max users = floor(room / per user)
   loaded, per-harness peaks, engine OOM-shed events), so the measured inputs
   sharpen as runs accumulate.
 
-## Running tasks in parallel (optional)
+## Known engine limits — memory under parallel load
 
-Tick **Run parallel tasks** next to Run Benchmark and the SELECTED tasks
-run **concurrently** as separate user sessions against each framework
-instead of in order (a single task is just a normal run). Frameworks still
-run one after another (RAM isolation), but within a framework the sessions
-share the engine the way real users would.
+**Qwen3.8-Flash-Next on MLX-VLM and MLX-Serve: no measured SSD offload.**
+The Flash-Next build is ~100 GB on disk. OMLX offloads to SSD and settles
+at ~72 GB resident; MLX-VLM and MLX-Serve have no such offload measurement,
+so the planner assumes the full size stays in RAM — and warns on any engine
+in that state. The dashboard shows that amber warning on every engine
+running Flash-Next without a measured-resident record. Measured evidence
+from this machine (M5 Max, 128 GB), 9-user parallel run of 2026-11-11:
 
-- **Users = ticked tasks by default**; the *Parallel users* field decouples
-  them — set 8 users over 2 ticked tasks and the sessions cycle the task
-  list, which is how a 1→64 concurrency sweep is run (the load path
-  handles 64 users at 96% efficiency; measured, not assumed).
-- **Single user / Parallel users** is a choice next to the Run button, with
-  a **Context per user** selector beside it (16K–256K). Every engine is
-  started with that window, and the reply cap is kept within it (at most
-  64K). Parallel runs default to 64K per user; single-user runs default to
-  the model set's own window. The *Parallel users* panel estimates how many
-  users fit at the selected size (KV memory scales with users × context;
-  Qwen3.8 is hybrid — 1 in 4 layers keeps KV — so a 27B session costs
-  ~4 GB at 64K). Tasks can carry their own smaller output cap (RULER
-  answers 4 numbers in 4K), and RULER needs at least a 64K window.
-- **Repeats** (1–5) re-run every cell; 2+ unlocks p50/p90/p99 statistics.
-- Slot-aware engines scale automatically: llama.cpp starts as
-  `--parallel N -c {ctx_total}`, OMLX pins `--max-concurrent-requests`,
-  MTPLX `--max-active-requests`, MLX-VLM `--max-num-seqs`. Every start
-  command is typed into the Live Harness Activity at engine start, so the
-  parallel setup is visible verbatim.
+| Phase | Peak RAM | Outcome |
+|---|---|---|
+| OMLX (9 users) | 121.4 GB of the 121.6 GB ceiling | survived — degraded, kept serving |
+| MTPLX (9 users) | 116.9 GB + 10 engine OOM-shed events | survived — shed requests (valid results) |
+| MLX-VLM + Flash-Next (9 users) | — log ends mid-stream | **kernel panic, machine rebooted** |
 
-Per-user rows record each session's latency/tok/s/QA; because the streams
-share the engine, server-side PP/TGS are recorded once per phase as an
-aggregate (`phase_agg` on each row). A parallel run starts every framework
-at the run's Thinking level. MTPLX note: its default scheduler is
-*serial* MTP (the vendor's measurements favor it for prefill-heavy agent
-loads) — to benchmark true batched MTP, set `--batching-preset agent` (or
-`--scheduler-mode mtp_batch`) in the framework's start command and re-run.
+Engines are *supposed* to slow down or refuse requests under load — benchtest
+records that as the measurement and never blocks a run for it. The one
+exception is when the whole machine is about to die, which no engine can
+survive:
 
-## How a run works
-
-1. For each selected **framework** (in order):
-   - Start its server (or reuse one already healthy on its port).
-   - Wait for its `/v1/models` endpoint to answer.
-   - For each selected **harness**, run the task and record the cell.
-   - Shut the server down (SIGTERM → SIGKILL) before moving on.
-2. Results stream to the dashboard live; the full run is saved to `runs/`.
-
-Frameworks are run **one at a time** so they never compete for RAM/GPU. You can
-**Stop** a run at any time — in-flight work is killed and partial results are kept.
-
-**Max task run time.** A *cell* is one framework × harness × task
-combination. Every cell gets a hard wall-clock cap (default **2 h**, set in
-the dashboard's *Max task run time (min)* field; clamped 1 min–6 h):
-if the harness is still working when the cap hits, it is stopped, any
-artifact it already wrote is kept, and the cell is recorded as an error row
-(`timeout after ...s`). This keeps one stuck cell from blocking a multi-day
-campaign, and the timeouts themselves are honest data — a slow framework
-burning the full budget is a real result. Agent harnesses budget their
-per-call limits to fit inside the cap (e.g. hart splits it into 2–3 calls).
-**Agents run offline and blind to the answers.** Every agent harness runs
-under a macOS sandbox that lets it write only to its own cell folder, reach
-only the engines on localhost (no internet, no dashboard API) and never read
-benchtest's answer keys, grader, code, results, logs, other agents' cells,
-the Hugging Face datasets cache or installed benchmark packages. Nothing in a run downloads anything; whatever a task needs
-ships with the tool. Startup proves this on your Mac and refuses agent cells
-if it can't. Any cell whose agent still reaches one of those places is
-flagged and left out of scores.
-
-LONG tasks, and HumanEval (all 164 problems in one cell), use the separate
-*Long-task run time (min)* cap instead (default **45 min**). HumanEval takes only the longer limit; like every task it runs at the
-run's Thinking level.
-
-
----
+- For big parallel runs, prefer **OMLX for Flash-Next**, or run a **27B
+  build on MLX-VLM**. The dashboard's planner table shows an amber warning
+  on the MLX-VLM row whenever Flash-Next is selected there.
+- **Memory guard** (watchdog + inter-engine drain) is **off by default** —
+  a dashboard toggle enables it per run, and the choice is recorded as
+  `memory_guard` in every run JSON. When on, during multi-user runs only, it watches hard-free
+  RAM and stops the run *gracefully* — saving every completed cell to
+  `runs/` — when free memory stays under ~2% for ~96 s with cells actively
+  executing. It is deliberately lazy: compressed memory, swap, prefill
+  waves, and engines shedding requests are all valid results and never
+  trigger it; single-user runs and the model-load phase are exempt. When
+  on, it also drains the previous engine's memory (up to 90 s) between
+  frameworks. A run stopped this way is marked `"watchdog_stop": true`.
 
 ## Project layout
 
@@ -664,15 +631,70 @@ turns it off.
 
 ---
 
-## Documentation
+# Community
 
-- **[RESULTS.md](RESULTS.md)** — the v2.0 baseline: Low vs Medium thinking, single-user vs 5 parallel users.
-- **[CHANGELOG.md](CHANGELOG.md)** — everything new in v2 and every fix since.
-- **[SETUP.md](SETUP.md)** — first setup on any M-series Mac: which models fit, what to install, a first run.
-- **[METHODOLOGY.md](METHODOLOGY.md)** — every metric and grader, the proof suite, known limits.
-- **[ARCHITECTURE.md](ARCHITECTURE.md)** — full system diagram (Mermaid) + data flow.
-- **[CONFIG.md](CONFIG.md)** — every config key, explained.
-- **[TROUBLESHOOTING.md](TROUBLESHOOTING.md)** — common failures and fixes.
+## Contributing results — run it on your Mac
+
+The published numbers are one machine; yours will differ, and that's the
+point. Run benchtest on your Mac (16 / 32 / 64 / 128 GB — the model
+picker only offers models that fit your RAM). For a short first result, tick
+a few quick tasks (the two probes, MMLU, BFCL) and one engine.
+
+Then open **Previous results**, click **Share** on the run, and add the
+saved bundle to [`community-results/`](community-results/) in a folder named
+`<github-user>-<machine>` with a pull request. A bundle records the chip,
+RAM, macOS, each engine's version, model and start command, the settings and
+every cell's numbers and scores. It contains no model output, file paths or
+user names, and carries a sha256 of its content. Merged bundles appear on the
+**public leaderboard**, which `scripts/build_leaderboard.py` builds and
+`.github/workflows/leaderboard.yml` publishes to GitHub Pages (enable Pages
+once: Settings → Pages → Source: GitHub Actions).
+
+## Shape v3 — vote on what we benchmark next
+
+The framework list (Ollama, LM Studio, vLLM-for-Qwen-MTP when upstream
+supports it) is the starting ballot, not the limit. **Voting is open** in the
+**[Vote](https://github.com/gitmlxbench/benchtest/discussions/1)** GitHub Discussion:
+
+- 🗳️ **Vote by reaction**: each candidate framework / model family /
+  harness is its own comment in the Discussion — add a 👍 to everything
+  you want benchmarked. One reaction per comment = one vote; the tally
+  is the comment's reaction count.
+- ✍️ **Write-ins welcome**: don't see your pick? Add it as a new comment
+  in the right category (framework / model / harness) and others can
+  vote on it too.
+- 📊 **Tallies steer the roadmap**: we pick up the top vote-getters for
+  each milestone, in order, and edit the Roadmap below when a pick
+  moves into development.
+
+Anything with an OpenAI-compatible `/v1` endpoint and a CLI-launchable
+server is eligible; the bar for inclusion is that a community member can
+reproduce the numbers on their own machine.
+
+## Roadmap
+
+**v1.0.0 (archived, tag `v1.0.0`)** — the single-user release: OMLX, MTPLX,
+MLX-VLM, MLX-Serve plus vLLM, six harnesses, the built-in task suite,
+per-cell metrics and reliability QA. Not needed for v2.
+
+**v2.0 (current)** — parallel users, the real benchmark datasets,
+llama.cpp (native MTP, GGUF per quant) replacing vLLM (it could not load
+the Qwen MTP builds these benchmarks run), one shared model folder, the
+capacity planner, the Benchmarks comparison tab, repeat statistics, and the
+optional memory guard.
+
+**Next on the ballot.**
+- **Ollama (llama-server)** as a first-class framework
+- **SWE-bench / Terminal-Bench** proper (per-instance environments — the
+  format-faithful samples ship today)
+- **A public cross-chip results set (M1–M5)** — the leaderboard and
+  shareable bundles ship in v2; it fills as community runs arrive (see
+  [Contributing results](#contributing-results--run-it-on-your-mac))
+
+**Future releases.** More agent harnesses as the ecosystem grows, and
+richer aggregate statistics across community submissions. benchtest is a
+clone-and-run tool — it is not packaged on PyPI and has no runtime
+dependencies to install.
 
 ---
 
