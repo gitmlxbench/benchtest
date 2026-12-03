@@ -2468,11 +2468,14 @@ def apply_ctx(frameworks, ctx):
 
 
 def restore_ctx(saved):
+    # a key the framework did not have before the run is removed again, so
+    # a parallel run's cap never sticks to the next run
     for fw, (c, m) in (saved or {}).items():
-        if c is not None:
-            FRAMEWORKS[fw]["ctx_tokens"] = c
-        if m is not None:
-            FRAMEWORKS[fw]["max_tokens"] = m
+        for key, val in (("ctx_tokens", c), ("max_tokens", m)):
+            if val is None:
+                FRAMEWORKS[fw].pop(key, None)
+            else:
+                FRAMEWORKS[fw][key] = val
 
 
 # ---------------------------------------------------------------------------

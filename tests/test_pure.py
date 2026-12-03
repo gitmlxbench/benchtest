@@ -30,6 +30,20 @@ import server          # noqa: E402  (env var must be set first)
 import discovery       # noqa: E402
 import qa              # noqa: E402
 
+# Artifacts saved by the tests go to a temp folder, never the repo's outputs/
+_TEST_OUT = tempfile.TemporaryDirectory(prefix="benchtest-test-outputs-")
+
+
+def setUpModule():
+    global _REAL_OUTPUT_DIR
+    _REAL_OUTPUT_DIR = server.OUTPUT_DIR
+    server.OUTPUT_DIR = _TEST_OUT.name
+
+
+def tearDownModule():
+    server.OUTPUT_DIR = _REAL_OUTPUT_DIR
+    _TEST_OUT.cleanup()
+
 
 class TestHtmlExtraction(unittest.TestCase):
     def test_labeled_fence(self):
@@ -2121,8 +2135,10 @@ class TestRunContext(unittest.TestCase):
                           server.FRAMEWORKS[fw].get("max_tokens")), before)
 
     def test_start_command_carries_the_ctx(self):
+        # llama_bin "" = `llama serve`: independent of whether this machine
+        # has the bundled binary installed (CI runners do not)
         cfg = dict(server.FRAMEWORKS["llamacpp"], ctx_tokens=32768,
-                   max_tokens=32768)
+                   max_tokens=32768, llama_bin="")
         # independent of whether this machine has the MTP head cached
         from unittest.mock import patch
         with patch.object(server, "_llamacpp_draft_path",
