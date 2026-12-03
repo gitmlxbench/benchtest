@@ -1,0 +1,312 @@
+{
+  "version": 1,
+  "updated": "2026-11-28",
+  "about": "Models the setup wizard recommends per RAM tier. Every repo here exists on Hugging Face. 'benchmarked' marks the tiers benchtest itself has run end to end; the others are good starting points that need community results. Sizes are approximate download sizes; the wizard reads exact sizes when a download starts. Add a tier or an entry with a pull request.",
+  "tiers": [
+    {
+      "id": "small",
+      "label": "16-24 GB",
+      "min_ram_gb": 16,
+      "family": "Qwen3-8B",
+      "ctx_tokens": 32768,
+      "max_tokens": 16384,
+      "benchmarked": false,
+      "note": "Small dense model. No MTP draft is published for it, so every engine runs it without speculative decoding. MTPLX needs a Qwen3-Next or Qwen3.8 build and is not offered here.",
+      "models": {
+        "omlx": {
+          "repo": "Qwen/Qwen3-8B-MLX-4bit",
+          "size_gb": 4.4,
+          "mtp": "none"
+        },
+        "mlxvlm": {
+          "repo": "Qwen/Qwen3-8B-MLX-4bit",
+          "size_gb": 4.4,
+          "mtp": "none"
+        },
+        "mlxserve": {
+          "repo": "Qwen/Qwen3-8B-MLX-4bit",
+          "size_gb": 4.4,
+          "mtp": "none"
+        },
+        "llamacpp": {
+          "repo": "Qwen/Qwen3-8B-GGUF",
+          "quant": "Q4_K_M",
+          "include": "*Q4_K_M*",
+          "size_gb": 5.0,
+          "mtp": "none"
+        }
+      }
+    },
+    {
+      "id": "mid",
+      "label": "32-36 GB",
+      "min_ram_gb": 32,
+      "family": "Qwen3.8-27B (4-bit)",
+      "ctx_tokens": 65536,
+      "max_tokens": 32768,
+      "benchmarked": false,
+      "note": "The 27B at 4-bit with its MTP draft. MTPLX's 27B build is about 28 GB, too large to run beside the context on this tier, so it is not offered.",
+      "models": {
+        "omlx": {
+          "repo": "mlx-community/Qwen3.8-27B-4bit",
+          "size_gb": 16,
+          "mtp": "none"
+        },
+        "mlxvlm": {
+          "repo": "mlx-community/Qwen3.8-27B-4bit",
+          "size_gb": 16,
+          "draft": "mlx-community/Qwen3.8-27B-MTP-4bit",
+          "draft_size_gb": 0.2,
+          "mtp": "draft"
+        },
+        "mlxserve": {
+          "repo": "mlx-community/Qwen3.8-27B-4bit",
+          "size_gb": 16,
+          "mtp": "none"
+        },
+        "llamacpp": {
+          "repo": "unsloth/Qwen3.8-27B-GGUF",
+          "quant": "UD-Q4_K_M",
+          "include": "*UD-Q4_K_M*",
+          "size_gb": 17,
+          "mtp_draft": "unsloth/Qwen3.8-27B-GGUF:mtp-Qwen3.8-27B-Q4_0.gguf",
+          "mtp_file": "MTP/mtp-Qwen3.8-27B-Q4_0.gguf",
+          "mtp": "head",
+          "llama_bin": "engines/llama-unsloth/llama-server"
+        }
+      }
+    },
+    {
+      "id": "large",
+      "label": "48-96 GB",
+      "min_ram_gb": 48,
+      "family": "Qwen3.8-27B (8-bit)",
+      "ctx_tokens": 131072,
+      "max_tokens": 65536,
+      "benchmarked": true,
+      "note": "The set benchtest ran on Qwen3.8-27B: every engine with MTP.",
+      "models": {
+        "omlx": {
+          "repo": "Jundot/Qwen3.8-27B-oQ8e-mtp",
+          "size_gb": 28,
+          "mtp": "built in"
+        },
+        "mtplx": {
+          "repo": "Youssofal/Qwen3.8-27B-MTPLX-Optimized-Quality",
+          "size_gb": 28,
+          "mtp": "built in"
+        },
+        "mlxvlm": {
+          "repo": "Youssofal/Qwen3.8-27B-MTPLX-Optimized-Quality",
+          "size_gb": 28,
+          "draft": "mlx-community/Qwen3.8-27B-MTP-8bit",
+          "draft_size_gb": 0.5,
+          "mtp": "draft"
+        },
+        "mlxserve": {
+          "repo": "Youssofal/Qwen3.8-27B-MTPLX-Optimized-Quality",
+          "size_gb": 28,
+          "mtp": "built in"
+        },
+        "llamacpp": {
+          "repo": "Jackrong/Qwen3.8-27B-MTP-GGUF",
+          "quant": "Q8_0",
+          "include": "*Q8_0*",
+          "size_gb": 27,
+          "mtp": "built in"
+        }
+      }
+    },
+    {
+      "id": "xl",
+      "label": "128 GB and up",
+      "min_ram_gb": 128,
+      "family": "Qwen3.8-Flash-Next",
+      "ctx_tokens": 131072,
+      "max_tokens": 65536,
+      "benchmarked": true,
+      "note": "The set benchtest ran on Qwen3.8-Flash-Next: every engine with MTP. llama.cpp needs Unsloth's build (make llama-unsloth) for the separate MTP head; its n-gram table stays memory-mapped on SSD (about 75 GB resident).",
+      "models": {
+        "omlx": {
+          "repo": "Jundot/Qwen3.8-Flash-Next-oQ4e-mtp",
+          "size_gb": 100,
+          "mtp": "built in"
+        },
+        "mtplx": {
+          "repo": "Youssofal/Qwen3.8-Flash-Next-MTPLX-Optimized-Speed",
+          "size_gb": 76,
+          "mtp": "built in"
+        },
+        "mlxvlm": {
+          "repo": "Jundot/Qwen3.8-Flash-Next-oQ4e-mtp",
+          "size_gb": 100,
+          "mtp": "built in"
+        },
+        "mlxserve": {
+          "repo": "Jundot/Qwen3.8-Flash-Next-oQ4e-mtp",
+          "size_gb": 100,
+          "mtp": "built in"
+        },
+        "llamacpp": {
+          "repo": "unsloth/Qwen3.8-Flash-Next-GGUF",
+          "quant": "UD-Q4_K_XL",
+          "include": "*UD-Q4_K_XL*",
+          "size_gb": 111,
+          "mtp_draft": "unsloth/Qwen3.8-Flash-Next-GGUF:mtp-Qwen3.8-Flash-Next-shared-Q8_0.gguf",
+          "mtp_file": "MTP/mtp-Qwen3.8-Flash-Next-shared-Q8_0.gguf",
+          "mtp_size_gb": 2.8,
+          "llama_bin": "engines/llama-unsloth/llama-server",
+          "mtp": "head"
+        }
+      }
+    }
+  ],
+  "engines": {
+    "omlx": {
+      "name": "OMLX",
+      "check": [
+        "omlx",
+        "--version"
+      ],
+      "install": null,
+      "manual": "Download the OMLX app from omlx.ai and open it once; it installs the omlx command.",
+      "links": {
+        "site": "https://omlx.ai",
+        "repo": "https://github.com/jundot/omlx"
+      }
+    },
+    "mtplx": {
+      "name": "MTPLX",
+      "check": [
+        "mtplx",
+        "--version"
+      ],
+      "install": "brew tap youssofal/mtplx && brew install mtplx",
+      "needs": "brew",
+      "links": {
+        "repo": "https://github.com/youssofal/MTPLX"
+      }
+    },
+    "mlxserve": {
+      "name": "MLX-Serve",
+      "check": [
+        "mlx-serve",
+        "--version"
+      ],
+      "install": "brew tap ddalcu/mlx-serve && brew install mlx-serve",
+      "needs": "brew",
+      "links": {
+        "repo": "https://github.com/ddalcu/mlx-serve"
+      }
+    },
+    "mlxvlm": {
+      "name": "MLX-VLM",
+      "check": [
+        "python3",
+        "-c",
+        "import mlx_vlm, importlib.metadata as m; print(m.version('mlx-vlm'))"
+      ],
+      "install": "python3 -m pip install -U mlx-vlm",
+      "needs": "python3",
+      "links": {
+        "repo": "https://github.com/Blaizzy/mlx-vlm"
+      }
+    },
+    "llamacpp": {
+      "name": "llama.cpp (Unsloth build)",
+      "check": [
+        "engines/llama-unsloth/llama-server",
+        "--version"
+      ],
+      "install": "make llama-unsloth",
+      "needs": "make",
+      "links": {
+        "releases": "https://github.com/unslothai/llama.cpp/releases"
+      }
+    }
+  },
+  "harnesses": {
+    "pi": {
+      "name": "pi",
+      "check": [
+        "pi",
+        "--version"
+      ],
+      "install": "npm install -g @earendil-works/pi-coding-agent",
+      "needs": "npm",
+      "links": {
+        "repo": "https://github.com/earendil-works/pi"
+      }
+    },
+    "opencode": {
+      "name": "opencode",
+      "check": [
+        "opencode",
+        "--version"
+      ],
+      "install": "npm install -g opencode-ai",
+      "needs": "npm",
+      "links": {
+        "site": "https://opencode.ai",
+        "repo": "https://github.com/anomalyco/opencode"
+      }
+    },
+    "aider": {
+      "name": "Aider",
+      "check": [
+        "aider",
+        "--version"
+      ],
+      "install": "python3 -m pip install -U aider-chat",
+      "needs": "python3",
+      "links": {
+        "site": "https://aider.chat"
+      }
+    },
+    "hart": {
+      "name": "hart",
+      "bundled": true,
+      "links": {
+        "repo": "hart/"
+      }
+    }
+  },
+  "tools": {
+    "hf": {
+      "name": "Hugging Face CLI (hf)",
+      "check": [
+        "hf",
+        "version"
+      ],
+      "install": "python3 -m pip install -U \"huggingface_hub[cli]\"",
+      "needs": "python3",
+      "links": {
+        "docs": "https://huggingface.co/docs/huggingface_hub/guides/cli"
+      }
+    },
+    "brew": {
+      "name": "Homebrew",
+      "check": [
+        "brew",
+        "--version"
+      ],
+      "install": null,
+      "manual": "Install Homebrew from brew.sh (it asks for your password, so run it yourself in Terminal).",
+      "links": {
+        "site": "https://brew.sh"
+      }
+    },
+    "npm": {
+      "name": "Node.js (npm)",
+      "check": [
+        "npm",
+        "--version"
+      ],
+      "install": "brew install node",
+      "needs": "brew",
+      "links": {
+        "site": "https://nodejs.org"
+      }
+    }
+  }
+}

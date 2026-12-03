@@ -1,6 +1,6 @@
 ---
 name: benchtest-operator
-description: Operate, monitor and debug the benchtest local-LLM benchmark (Apple Silicon; OMLX/MTPLX/MLX-VLM/MLX-Serve/vLLM × raw/raw+/pi/opencode/Aider/hart). Use when the user asks to run, monitor, compare or debug benchmark runs, or when benchmark artifacts or logs need triage.
+description: Operate, monitor and debug the benchtest local-LLM benchmark (Apple Silicon; OMLX/MTPLX/MLX-VLM/MLX-Serve/llama.cpp × raw/raw+/pi/opencode/Aider/hart). Use when the user asks to run, monitor, compare or debug benchmark runs, or when benchmark artifacts or logs need triage.
 ---
 
 # benchtest operator
@@ -30,8 +30,9 @@ most of it learned from failures:
   harness's output cap — a *setting*, not a broken model);
 - that `config.json` is rewritten by the backend's in-memory state and
   editing it while the backend runs is silently reverted;
-- that MTPLX only reads its own store, so a freshly downloaded HF-cache
-  model will never appear in its dropdown.
+- that every engine, MTPLX included, reads ONE folder (the HF cache) in
+  v2 — an MTPLX model missing from the dropdown is still in the legacy
+  `~/.mtplx/models` store and needs `scripts/migrate_mtplx_to_hf_cache.py`.
 
 None of that is in the code, and a new user (or a fresh AI agent session)
 would otherwise re-learn it by failing for days. This skill encodes the
@@ -62,14 +63,16 @@ without reading the source or repeating the project's debugging history.
 ## The benchmark in one paragraph
 
 Local LLM benchmark on one Mac. A web backend (port 7090) drives framework
-servers (OMLX :7001, MTPLX :7002, MLX-VLM :7003, MLX-Serve :7004), runs agent
-harnesses against them, and collects the produced artifacts for review.
+servers (OMLX :7001, MTPLX :7002, MLX-VLM :7003, MLX-Serve :7004,
+llama.cpp-MTP :7005 — the GGUF MTP builds with native draft-mtp speculative
+decoding), runs agent harnesses against them,
+and collects the produced artifacts for review.
 
 ### Mental model
 
 - **Model set** = one model per framework (`config.json → model_sets`). Two
-  shipped families: `qwen38-27b` (all 4 MLX-side frameworks; vLLM picks its own compatible HF repos) and `flash-next` (MTPLX
-  gets the Speed build, OMLX the 4bit-mtp). Day-to-day selection happens in
+  shipped families: `qwen38-27b` (the four MLX-side engines + llama.cpp GGUF) and `flash-next` (MTPLX
+  gets the Speed build, OMLX the oQ4e-mtp). Day-to-day selection happens in
   the dashboard's Models panel (folder → dropdown → Validate).
 - **Run** = one task × the selected frameworks × harnesses. Each cell = one
   framework/harness pair. **Campaign** = sets × all tasks, sequential.
@@ -155,8 +158,9 @@ not just advise.
 - Cells that hit the harness token cap log `finish=length` truncation — a
   thinking model spent the budget on reasoning; raise the cap or the task's
   reasoning level, don't blame the framework.
-- A fresh model download must land where each framework reads it: OMLX and
-  MLX-VLM/MLX-Serve read the HF cache; **MTPLX only reads `~/.mtplx/models`**.
+- A fresh model download lands in the HF cache (`hf download <repo>`) and
+  every engine reads it there; `make models` shows what is on disk and
+  which models are unused.
 - One model is loaded at a time per framework: starting a run sweeps any
   resident model first. If a cell ran against "the wrong model", check
   `bench_state`/the framework card for what was actually served before

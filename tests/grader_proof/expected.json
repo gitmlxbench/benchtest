@@ -1,0 +1,93 @@
+{
+  "_about": "Real harness outputs captured from benchmark runs, with the score each one must get. File names are <task>__<engine-harness>__<what it exercises>. Every score was checked by hand against the output. A grader change that moves any of these fails `make check`.",
+  "humaneval__omlx-raw__cut-at-context-window.txt": {
+    "passed": 81,
+    "total": 164,
+    "why": "Raw reply cut off by the 64K window at problem 81, inside an unclosed ```python fence. The grader used to score this 0/164 (one SyntaxError failed the whole file); the 80 complete functions are graded on their own."
+  },
+  "humaneval__omlx-pi__file.py": {
+    "passed": 164,
+    "total": 164,
+    "why": "Agent-written solutions file, no fences. All 164 correct: HumanEval reuses six function names (triangle_area, add, correct_bracketing, solve, sort_array, sum_squares), and one shared module used to keep only the later definition, capping a perfect file at 158."
+  },
+  "mmlu__omlx-raw__numbered.txt": {
+    "passed": 39,
+    "total": 40,
+    "why": "The strict format: '1. C' per line."
+  },
+  "mmlu__omlx-aider__transcript.txt": {
+    "passed": 38,
+    "total": 40,
+    "why": "Aider prints a rendered list without periods ('33 C') after long reasoning prose with numbered headings. Used to score 0/40."
+  },
+  "mmlu__omlx-hart__answers-file.txt": {
+    "passed": 37,
+    "total": 40,
+    "why": "hart saved its answers as answers.txt instead of mmlu_answers.txt."
+  },
+  "mmlu__omlx-opencode__file.txt": {
+    "passed": 36,
+    "total": 40,
+    "why": "Agent-written answers file."
+  },
+  "mmlu__omlx-hart__log-only.txt": {
+    "passed": 0,
+    "total": 40,
+    "why": "hart's progress log contains no answers: nothing may be credited from it."
+  },
+  "mmlu__mtplx-pi__stalled.txt": {
+    "passed": 0,
+    "total": 40,
+    "why": "The engine stalled after one sentence: no answers, no credit."
+  },
+  "ruler64k__omlx-raw__fenced.txt": {
+    "passed": 4,
+    "total": 4,
+    "why": "JSON object in a ```json fence."
+  },
+  "ruler64k__omlx-pi__file.json": {
+    "passed": 4,
+    "total": 4,
+    "why": "Agent-written ruler_answers.json."
+  },
+  "ruler64k__mlxvlm-raw__fenced.txt": {
+    "passed": 4,
+    "total": 4,
+    "why": "JSON object in a ```json fence, another engine."
+  },
+  "polyglot__omlx-raw__wrong-error-message.txt": {
+    "passed": 3,
+    "total": 4,
+    "why": "hamming raises 'strands must be of equal length'; the official test requires 'Strands must be of equal length.' A genuine failure."
+  },
+  "polyglot__mtplx-raw__four-blocks.txt": {
+    "passed": 4,
+    "total": 4,
+    "why": "Four ```python blocks in prompt order. Used to score 0/4 (blocks written to the wrong folder)."
+  },
+  "termfix__omlx-raw__fenced-bash.txt": {
+    "passed": 1,
+    "total": 1,
+    "why": "Fixed pipeline.sh in a ```bash fence, followed by a markdown summary table."
+  },
+  "codereview__mlxvlm-pi__all-seven.md": {
+    "passed": 7,
+    "total": 7,
+    "why": "Thorough review: every planted defect has its own section naming the function and the problem."
+  },
+  "codereview__mlxvlm-aider__leak-but-no-bare-except.md": {
+    "passed": 6,
+    "total": 7,
+    "why": "load_config is reported only as a file leak; the bare except: that swallows every error is never flagged."
+  },
+  "codereview__mlxserve-raw__no-load-config-finding.md": {
+    "passed": 5,
+    "total": 7,
+    "why": "No finding for load_config at all (neither the bare except nor the unclosed file)."
+  },
+  "codereview__omlx-pi__race-only-in-praise.md": {
+    "passed": 6,
+    "total": 7,
+    "why": "record_hit's race is never reported; 'concurrency' appears only in the 'What is done well' list, which the grader ignores."
+  }
+}

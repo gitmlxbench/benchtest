@@ -46,8 +46,9 @@ check_cli() { # name  hint
 check_cli omlx      "brew install omlx  (or see the OMLX repo)"
 check_cli mtplx     "see the MTPLX repo for install"
 check_cli mlx-serve "npm i -g mlx-serve  (or the MLX-Serve repo)"
-check_cli vllm      "pip install vllm  (dev 0.31 for Apple Silicon — optional framework)"
+check_cli llama     "brew install llama.cpp  (llama.cpp's 'llama serve' — GGUF MTP builds)"
 check_cli aider     "python3 -m pip install aider-chat  (aider.chat)"
+check_cli hf        "pip install -U huggingface_hub  (downloads models into the shared HF cache)"
 
 # MLX-VLM needs a python interpreter with the mlx_vlm package.
 if "$PY" -c 'import mlx_vlm' >/dev/null 2>&1; then
@@ -86,6 +87,23 @@ else
   fi
 fi
 
+# --- One model folder for every engine ---
+echo
+echo "  Models (every engine reads the Hugging Face cache):"
+HF_DIR="${HF_HUB_CACHE:-${HF_HOME:-$HOME/.cache/huggingface}/hub}"
+HF_DIR="${HF_HUB_CACHE:-$HF_DIR}"
+if [ -d "$HF_DIR" ]; then
+  ok "HF cache: $HF_DIR ($(ls -1d "$HF_DIR"/models--* 2>/dev/null | wc -l | tr -d ' ') models)"
+else
+  warn "HF cache $HF_DIR not found — download a model first, e.g.:"
+  warn "   hf download Jundot/Qwen3.8-27B-oQ8e-mtp"
+fi
+if [ -d "$HOME/.mtplx/models" ] && \
+   find "$HOME/.mtplx/models" -mindepth 1 -maxdepth 1 -type d ! -name '_*' 2>/dev/null | grep -q .; then
+  warn "MTPLX models still in ~/.mtplx/models — move them into the HF cache:"
+  warn "   python3 scripts/migrate_mtplx_to_hf_cache.py   (dry run, then --apply)"
+fi
+
 # --- Runtime dirs ---
 mkdir -p runs outputs logs work harness-configs 2>/dev/null
 ok "runtime dirs ready (runs/ outputs/ logs/ work/ harness-configs/)"
@@ -107,9 +125,10 @@ fi
 echo
 echo "  ----------------------------------------"
 echo "  Next:"
-echo "    1. Edit config.json  (models, ports, start_cmd per framework)"
-echo "    2. python3 server.py            (or: make run)"
-echo "    3. Open http://localhost:7090"
+echo "    1. python3 server.py            (or: make run)"
+echo "    2. Open http://localhost:7090 and pick a model per engine"
+echo "    3. Optional: edit config.json (ports, start commands, model sets)"
+echo "    See what is on disk:  make models"
 echo
 # warnings are advisory (optional components); FAILURES are hard misses and
 # make the script exit nonzero so CI can catch them

@@ -63,7 +63,7 @@ smaller model. Total RAM is shown in the top strip; the verdict uses *free* RAM.
 - **Isolated config** — agents run with an isolated config dir under `harness-configs/`.
   If you changed how an agent authenticates, note that benchtest uses a throwaway key
   (`bench`) and points the agent at `http://127.0.0.1:<port>/v1`.
-- **pi thinking** — if pi rows behave differently, check `pi_thinking` in `config.json`.
+- **pi thinking** — pi follows the run's Thinking level (Run tab); at Low it is sent with the `:off` suffix.
 
 ## Metrics look wrong or missing
 
@@ -89,3 +89,14 @@ smaller model. Total RAM is shown in the top strip; the verdict uses *free* RAM.
 make clean        # removes runs/, outputs/, logs/, work/, harness-configs/*
 rm config.json    # (optional) force re-seed from config.example.json on next start
 ```
+
+## "another benchtest backend is already running (pid N)"
+
+A pidfile lock (`.benchtest.lock` in the repo root) prevents two backends
+from fighting over the framework ports and the global
+`~/.omlx/model_settings.json` — two instances will silently corrupt each
+other's metrics. Stop the first instance (dashboard ▸ Stop, or `kill N`),
+then start again. To deliberately run a second instance on another port,
+pass `--force`: `python3 server.py 7399 --force` — you own the consequences.
+A lock whose pid is no longer alive is detected and replaced automatically
+(after a crash mid-run, just start again).

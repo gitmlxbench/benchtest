@@ -1,0 +1,35 @@
+
+
+```bash
+#!/bin/bash
+# report.sh — usage: ./pipeline.sh <csv-file> <host>
+# Prints "<host> avg=<integer> max=<integer>" computed from the CSV's cpu
+# column for the given host.
+set -u
+csv="${1:-}"
+host="${2:-}"
+[ -f "$csv" ] || { echo "no such file: $csv" >&2; exit 1; }
+
+# FIX 1: cpu is field 4 (ts,host,region,cpu) — changed $3 to $4
+vals=$(awk -F, -v h="$host" '$2 == h { s += $4; n++; if ($4 > m) m = $4 } END { printf "%d %d %d\n", s, n, m }' "$csv")
+read -r sum n max <<< "$vals"
+
+# FIX 3: handle no matching rows (n==0) to avoid div-by-zero
+if [ "$n" -eq 0 ]; then
+    avg=0
+    max=0
+else
+    # FIX 2: round to nearest integer instead of floor
+    avg=$(( (sum + n/2) / n ))
+fi
+
+echo "$host avg=$avg max=$max"
+```
+
+**Summary of the three fixes:**
+
+| Bug | Problem | Fix |
+|-----|---------|-----|
+| 1 | Awk summed/compared field `$3` (region) instead of `$4` (cpu) | Changed `$3` → `$4` in the awk script |
+| 2 | Integer division `$(( sum / n ))` floors rather than rounds | Changed to `$(( (sum + n/2) / n ))` which rounds to nearest integer |
+| 3 | When no rows match, `n=0` causes a bash division-by-zero error | Added an `if [ "$n" -eq 0 ]` guard that sets `avg=0` and `max=0` |

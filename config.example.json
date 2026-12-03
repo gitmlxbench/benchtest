@@ -1,19 +1,42 @@
 {
-  "host": "0.0.0.0",
+  "host": "127.0.0.1",
   "port": 7090,
+  "work_dir": "work",
   "route_via_proxy": false,
-  "pi_thinking": "",
-  "reasoning": {
-    "short": "low",
-    "long": "low"
+  "model_set": "qwen38-27b",
+  "model_sets": {
+    "qwen38-27b": {
+      "label": "Qwen3.8-27B",
+      "group": "Qwen3.8-27B",
+      "ctx_tokens": 131072,
+      "max_tokens": 65536,
+      "models": {
+        "omlx": "Jundot/Qwen3.8-27B-oQ8e-mtp",
+        "mtplx": "Youssofal/Qwen3.8-27B-MTPLX-Optimized-Quality",
+        "mlxvlm": "Youssofal/Qwen3.8-27B-MTPLX-Optimized-Quality",
+        "mlxserve": "Youssofal/Qwen3.8-27B-MTPLX-Optimized-Quality",
+        "llamacpp": "Jackrong/Qwen3.8-27B-MTP-GGUF:Q8_0"
+      }
+    },
+    "flash-next": {
+      "label": "Qwen3.8-Flash-Next",
+      "group": "Qwen3.8-Flash-Next",
+      "ctx_tokens": 131072,
+      "max_tokens": 65536,
+      "models": {
+        "omlx": "Jundot/Qwen3.8-Flash-Next-oQ4e-mtp",
+        "mtplx": "Youssofal/Qwen3.8-Flash-Next-MTPLX-Optimized-Speed",
+        "llamacpp": "unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL"
+      }
+    }
   },
-  "hart_path": "./hart/hart.py",
   "frameworks": {
     "omlx": {
       "name": "OMLX",
       "model_source": "hf",
+      "notes": "Model, context (131072), max-tokens (65536) and reasoning are applied PER MODEL from ~/.omlx/model_settings.json. The server discovers models from the HF cache \u2014 an incomplete snapshot dir hides a model from discovery \u2014 and serves whichever weights are RESIDENT regardless of the requested id, so the tool loads the selected model and waits for residency before any cell (ensure_single_model). The run's Thinking level is applied via the model entry's chat_template_kwargs.reasoning_effort, rewritten before start and restored after. MTP speculative decoding via the embedded mlx-vlm engine when the entry sets vlm_mtp_enabled + vlm_mtp_draft_model.",
       "port": 7001,
-      "model": "mlx-community--Qwen3.8-27B-8bit",
+      "model": "Jundot/Qwen3.8-27B-oQ8e-mtp",
       "model_gb": 28,
       "ctx_tokens": 131072,
       "reasoning_file": "~/.omlx/model_settings.json",
@@ -21,35 +44,21 @@
       "start_cmd": [
         "omlx",
         "serve",
+        "--max-concurrent-requests",
+        "{slots}",
         "--port",
         "7001"
-      ],
-      "notes": "Model, context, max-tokens and reasoning are applied PER MODEL from ~/.omlx/model_settings.json at request time. Reasoning is task-type driven (top-level 'reasoning': low for standard tasks, medium for LONG) \u2014 the benchmark rewrites the model entry's chat_template_kwargs.reasoning_effort before start and restores it after the run. MTP speculative decoding is ON via the embedded mlx-vlm engine."
+      ]
     },
     "mtplx": {
       "name": "MTPLX",
       "model_source": "mtplx",
+      "notes": "All parameters are CLI flags applied at server start (this command). --reasoning-effort is the run's Thinking level (Run tab) via the {reasoning} placeholder; the served model id is normalized (e.g. mtplx-qwen38-27b-optimized-quality) and auto-adopted. Models are read from the shared Hugging Face cache ({mtplx_model} = the repo's snapshot path); un-migrated models fall back to MTPLX's own ~/.mtplx/models store by repo id (run scripts/migrate_mtplx_to_hf_cache.py once). Performance note (from mtplx status): the turbo profile's compiled MTP-verify only applies to sequences \u2264 32768 tokens \u2014 LONG-task cells whose context grows past that fall back to eager verification.",
       "port": 7002,
       "model": "mtplx-qwen38-27b-optimized-quality",
       "repo": "Youssofal/Qwen3.8-27B-MTPLX-Optimized-Quality",
       "model_gb": 28,
       "ctx_tokens": 131072,
-      "start_cmd": [
-        "mtplx",
-        "serve",
-        "--model",
-        "{repo}",
-        "--context-window",
-        "{ctx}",
-        "--max-tokens",
-        "{max_tokens}",
-        "--stream-stall-deadline-s",
-        "900",
-        "{reasoning}",
-        "--port",
-        "7002"
-      ],
-      "notes": "All parameters are CLI flags applied at server start. --reasoning-effort is task-type driven (top-level 'reasoning': low for standard tasks, medium for LONG) via the {reasoning} placeholder. Models load from ~/.mtplx/models by repo id ({repo}); the served model id is normalized and auto-adopted. Pick a model in the Model panel. Performance note (from mtplx status): the turbo profile's compiled MTP-verify only applies to sequences \u2264 32768 tokens \u2014 LONG-task cells whose context grows past that fall back to eager verification.",
       "reasoning_flags": {
         "low": [
           "--reasoning-effort",
@@ -64,7 +73,23 @@
           "high"
         ]
       },
-      "reasoning_override": "low"
+      "start_cmd": [
+        "mtplx",
+        "serve",
+        "--model",
+        "{mtplx_model}",
+        "--context-window",
+        "{ctx}",
+        "--max-tokens",
+        "{max_tokens}",
+        "--max-active-requests",
+        "{slots}",
+        "--stream-stall-deadline-s",
+        "900",
+        "{reasoning}",
+        "--port",
+        "7002"
+      ]
     },
     "mlxvlm": {
       "name": "MLX-VLM",
@@ -74,7 +99,7 @@
       "draft_model": "mlx-community/Qwen3.8-27B-MTP-8bit",
       "model_gb": 28,
       "ctx_tokens": 131072,
-      "notes": "mlx_vlm.server with MTP speculative decoding: the MTP-8bit draft pairs with the Youssofal-Quality weights (identical architecture to the dense 8bit - verified tensor-by-tensor in run 20260926-181100: 6/6 cells, QA 100, 19-38 tok/s). Reasoning maps to --enable-thinking; thinking_budget is hard-blocked by mlx_vlm while the draft is loaded, so no budget flags. No ctx flag \u2014 serves the model's native context (adopted at start). Per-request metrics from its JSON /metrics.",
+      "notes": "mlx_vlm.server with MTP speculative decoding: the MTP-8bit draft pairs with the Youssofal-Quality weights. Reasoning maps to --enable-thinking; thinking_budget is hard-blocked by mlx_vlm while the draft is loaded, so no budget flags. No ctx flag - serves the model's native context (adopted at start). Per-request metrics from its JSON /metrics.",
       "reasoning_flags": {
         "low": [],
         "medium": [
@@ -93,6 +118,8 @@
         "{draft}",
         "--max-tokens",
         "{max_tokens}",
+        "--max-num-seqs",
+        "{slots}",
         "{reasoning}",
         "--port",
         "7003"
@@ -101,10 +128,25 @@
     "mlxserve": {
       "name": "MLX-Serve",
       "model_source": "hf",
+      "notes": "--max-tokens/--reasoning-budget are request defaults set at start; the run's Thinking level: {reasoning} expands to --reasoning-budget <n> (1024 low / 4096 medium / 16384 high). --ctx-size is OVERRIDDEN by ~/.mlx-serve/model-settings.json (ctx_size, set to 131072) \u2014 the file wins. --metrics enables the Prometheus surface (on by default in the GUI, not the CLI). PLD speculative decoding is on by default.",
       "port": 7004,
-      "model": "Youssofal/Qwen3.8-27B-MTPLX-Optimized-Quality",
+      "model": "mlx-community/Qwen3.8-27B-8bit",
       "model_gb": 28,
       "ctx_tokens": 131072,
+      "reasoning_flags": {
+        "low": [
+          "--reasoning-budget",
+          "1024"
+        ],
+        "medium": [
+          "--reasoning-budget",
+          "4096"
+        ],
+        "high": [
+          "--reasoning-budget",
+          "16384"
+        ]
+      },
       "start_cmd": [
         "mlx-serve",
         "--model",
@@ -120,12 +162,20 @@
         "--max-tokens",
         "{max_tokens}",
         "{reasoning}"
-      ],
-      "notes": "vLLM-compatible server with the richest metrics surface (Prometheus /metrics). Reasoning is task-type driven (top-level 'reasoning'): {reasoning} expands to --reasoning-budget <n> (1024 low / 4096 medium). PLD speculative decoding is on by default.",
+      ]
+    },
+    "llamacpp": {
+      "name": "llama.cpp (MTP)",
+      "model_source": "gguf",
+      "port": 7005,
+      "model": "unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL",
+      "model_gb": 75,
+      "ctx_tokens": 131072,
+      "max_tokens": 65536,
       "reasoning_flags": {
         "low": [
           "--reasoning-budget",
-          "1024"
+          "0"
         ],
         "medium": [
           "--reasoning-budget",
@@ -135,55 +185,34 @@
           "--reasoning-budget",
           "16384"
         ]
-      }
-    },
-    "vllm": {
-      "name": "vLLM",
-      "model_source": "hf",
-      "notes": "vLLM (dev 0.31, vllm-metal) on macOS serves standard HF repos \u2014 NOT MLX builds; Qwen MTP unsupported upstream so far. Reference model: google/gemma-4-31B-it. --enable-auto-tool-choice + --tool-call-parser gemma4 are REQUIRED: pi/opencode send tool_choice=auto and vLLM 400s without them (observed as empty-response/no-output rows).",
-      "port": 7005,
-      "model": "",
-      "model_gb": 0,
-      "ctx_tokens": 131072,
+      },
+      "notes": "llama.cpp with MTP speculative decoding. Qwen3.8-Flash-Next ships its MTP head as a separate GGUF (mtp_draft, from the MTP/ folder of unsloth/Qwen3.8-Flash-Next-GGUF) passed with --model-draft --spec-type draft-mtp --spec-draft-n-max 2; stock llama.cpp can't load that head, so llama_bin points at Unsloth's prebuilt build in engines/llama-unsloth (install: make llama-unsloth). A GGUF with built-in NextN layers gets the same flags without a separate head. The model is a repo:quant id served from the HF cache (-m, first shard of a split model). model_gb is the measured resident footprint (~75 GB): the n-gram embedding table stays memory-mapped on SSD. Parity with the other rows: -c pins the 131072 window, -n sets the 65536 output default, --reasoning-budget maps the reasoning level. -fa on = flash attention, -ngl 99 = all layers on GPU.",
       "start_cmd": [
-        "vllm",
-        "serve",
-        "{model}",
+        "{llama_bin}",
+        "{hf_spec}",
+        "--parallel",
+        "{slots}",
+        "--spec-type",
+        "draft-mtp",
+        "--spec-draft-n-max",
+        "2",
+        "-fa",
+        "on",
+        "-ngl",
+        "99",
+        "--metrics",
         "--host",
         "127.0.0.1",
+        "-c",
+        "{ctx_total}",
+        "-n",
+        "{max_tokens}",
+        "{reasoning}",
         "--port",
-        "7005",
-        "--max-model-len",
-        "{ctx}",
-        "--enable-auto-tool-choice",
-        "--tool-call-parser",
-        "gemma4"
-      ]
-    }
-  },
-  "model_set": "flash-next",
-  "model_sets": {
-    "qwen38-27b": {
-      "label": "Qwen3.8-27B",
-      "group": "Qwen3.8-27B",
-      "ctx_tokens": 131072,
-      "max_tokens": 65536,
-      "models": {
-        "omlx": "Jundot/Qwen3.8-27B-oQ8e-mtp",
-        "mtplx": "Youssofal/Qwen3.8-27B-MTPLX-Optimized-Quality",
-        "mlxvlm": "Youssofal/Qwen3.8-27B-MTPLX-Optimized-Quality",
-        "mlxserve": "Youssofal/Qwen3.8-27B-MTPLX-Optimized-Quality"
-      }
-    },
-    "flash-next": {
-      "label": "Qwen3.8-Flash-Next",
-      "group": "Qwen3.8-Flash-Next",
-      "ctx_tokens": 131072,
-      "max_tokens": 65536,
-      "models": {
-        "mtplx": "Youssofal/Qwen3.8-Flash-Next-MTPLX-Optimized-Speed",
-        "omlx": "mlx-community/Qwen3.8-Flash-Next-4bit-mtp"
-      }
+        "7005"
+      ],
+      "llama_bin": "engines/llama-unsloth/llama-server",
+      "mtp_draft": "unsloth/Qwen3.8-Flash-Next-GGUF:mtp-Qwen3.8-Flash-Next-shared-Q8_0.gguf"
     }
   }
 }

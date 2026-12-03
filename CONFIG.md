@@ -12,13 +12,13 @@ defaults, so you only need to specify the keys you care about.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `host` | string | `"127.0.0.1"` | Interface the web UI binds to. **Keep `127.0.0.1`** — binding `0.0.0.0` exposes run control and run deletion to your whole network (the server warns loudly if you do). |
+| `host` | string | `"127.0.0.1"` | Interface the web UI binds to. **Keep `127.0.0.1`** — binding `0.0.0.0` exposes run control, run deletion and the Setup tab's install and download buttons to your whole network (the server warns loudly if you do). Use it only on a network you trust, e.g. to watch runs from your phone at home; for access away from home use a private network such as Tailscale, never an open router port. |
 | `port` | int | `7090` | Port for the web UI. Override per-invocation with `python3 server.py <port>`. |
-| `route_via_proxy` | bool | `false` | Route agent harnesses (pi/opencode/aider/hart) through the local measurement proxy so their rows get per-request PP/TGS/TTFT. `false` = agents connect straight to the framework (byte-identical to an independent harness run; agent rows then report TPS only). |
-| `pi_thinking` | string | `""` | pi thinking-level suffix appended to `--model` (e.g. `":high"`). Empty = inherit the server's reasoning setting so all cells share one uniform budget. |
-| `reasoning` | object | `{"short": "low", "long": "low"}` | Reasoning level per task type, applied at framework server start. Standard tasks run at the `short` level, LONG tasks (chip8, raytracer, spreadsheet, markdown, conduit) at the `long` level. Each framework maps a level to its own parameter via `reasoning_flags` (CLI flags) or `reasoning_file` (omlx's per-model settings file). See below. |
+| `route_via_proxy` | bool | `false` | Route agent harnesses (pi/opencode/aider/hart) through the local measurement proxy so their rows get per-request PP/TGS/TTFT. `false` = agents connect straight to the framework (byte-identical to an independent harness run; agent rows then report effective tok/s only). |
 | `hart_path` | string | `"./hart/hart.py"` (bundled) | Path to the hart harness. Defaults to the bundled copy; override only to use your own. |
-| `cell_timeout_s` | int | `7200` | Per-cell wall-clock cap in seconds (clamped 60–21600). A cell that exceeds it is stopped, its partial artifact kept, and the row recorded as a timeout error. Dashboard runs can override per run via *Max cell run time (min)*. |
+| `opencode_temperature` | bool | `true` | Pass the run's temperature to opencode (`agent.build.temperature`). Turn off only for opencode builds that reject the key. |
+| `sandbox_agents` | bool | `true` on macOS | Run agents under the isolation sandbox (see *Agent sandbox*). |
+| `allow_unisolated_agents` | bool | `false` | Run agent cells even when the sandbox self-test fails. Results from such runs are not comparable and are labelled as unisolated; leave this off for anything you publish. |
 | `frameworks` | object | (see below) | One entry per framework. Merged per-framework over the defaults. |
 
 ## `frameworks.<id>` keys
@@ -30,33 +30,41 @@ here.
 | Key | Type | Required | Description |
 |-----|------|----------|-------------|
 | `name` | string | yes | Display name (e.g. `"OMLX"`). |
-| `model_source` | string | no | Where the framework loads models from: `"hf"` (the Hugging Face cache, the default) or `"mtplx"` (`~/.mtplx/models`). This controls which models the *Model per Framework* picker offers for that framework — MTPLX models are only offered to `model_source: "mtplx"` frameworks and vice-versa. |
+| `model_source` | string | no | The model format the engine loads — every format lives in the Hugging Face cache: `"hf"` (MLX safetensors, the default), `"mtplx"` (MTPLX builds: repos named `*MTPLX*` or carrying `.mtplx-source.json`) or `"gguf"` (llama.cpp, one entry per quant). The picker offers each engine only the formats it can load. |
 | `port` | int | yes | Port the framework's inference server listens on. benchtest waits for `/v1/models` here before running, and reuses a healthy server already on this port. |
 | `model` | string | yes | The model id the framework serves / should serve. This is the id used in requests. (Some frameworks normalize it — e.g. MTPLX serves `mtplx-qwen38-27b-optimized-quality`.) |
-| `repo` | string | no | The Hugging Face repo behind a normalized served id (used for cache mapping in discovery and for the `{repo}` placeholder). Set this when `model` is a normalized id that differs from the repo name. For MTPLX this is also the id used to load the model from `~/.mtplx/models`. |
+| `repo` | string | no | The Hugging Face repo behind a normalized served id (used for cache mapping in discovery and for the `{repo}` placeholder). Set this when `model` is a normalized id that differs from the repo name. For MTPLX it is the repo resolved to its HF-cache snapshot by `{mtplx_model}`. |
 | `start_cmd` | string[] | yes | The exact command to cold-start the framework's server. May use the placeholders `{model}`, `{model_path}`, and `{reasoning}` (see below). |
 | `reasoning_flags` | object | no | Maps a reasoning level (`"low"`, `"medium"`, `"high"` — all three are pre-wired for every framework) to the CLI flag list that implements it (e.g. `"medium": ["--reasoning-effort", "medium"]`). Injected where `{reasoning}` appears in `start_cmd`. If the level for the task type has no entry, the server starts without reasoning flags (and logs a warning). |
 | `reasoning_file` | string | no | For frameworks with no CLI reasoning flag (omlx): the per-model settings file the level is written into before the run (`~/.omlx/model_settings.json`). The benchmark rewrites the served model's `chat_template_kwargs[<reasoning_key>]` for the run and restores the original value afterwards. |
 | `reasoning_key` | string | `"reasoning_effort"` | The `chat_template_kwargs` key used when `reasoning_file` is set. |
-| `reasoning_override` | string | no | Per-framework pin: replaces the task-type reasoning level for that framework only (e.g. MTPLX is pinned `low` — its optimized build degrades at medium+). |
+| `overhead_gb` | number | no | Engine runtime memory for the capacity planner (defaults 2–3 GB per engine). Set it if you measure your engine differently. |
 | `ctx_tokens` | int | no | Configured context window. Used for compatibility scoring and the ctx-fill % metric. |
 | `model_gb` | number | no | Approximate weight size in GB. Used for RAM-fit scoring and the effective-bandwidth estimate. |
+| `llama_bin` | string | no | Path to the llama-server binary for this row (e.g. `engines/llama-unsloth/llama-server` installed by `make llama-unsloth`). Defaults to `llama-server` on PATH. |
+| `mtp_draft` | string | no | llama.cpp MTP head, as `repo:file.gguf`, passed with `--model-draft`. Used only when the served model comes from the same repo as the head. |
 | `notes` | string | no | Free-text shown in the framework info modal — document *when* each parameter applies (per-request vs at-start). |
 
 ### Placeholders in `start_cmd`
 
 - `{model}` → the value of `model` (the served/request id).
 - `{repo}` → the value of `repo` (or `model` if `repo` is unset). Use this for CLIs whose
-  `--model` flag needs the HF repo id rather than the normalized served id — this is how
-  MTPLX loads a model from `~/.mtplx/models`.
+  `--model` flag needs the HF repo id rather than the normalized served id.
+- `{mtplx_model}` → MTPLX's `--model` argument: the repo's snapshot path in the HF cache
+  (a snapshot migrated from the MTPLX store is preferred), else the repo id, which MTPLX
+  resolves through its legacy `~/.mtplx/models` store or downloads.
+- `{slots}` → the parallel user count (1 for serial runs).
+- `{ctx_total}` → `ctx_tokens × slots` (llama.cpp splits `-c` across `--parallel` slots).
+- `{hf_spec}` → llama.cpp's model argument: `-m <local gguf>` when the quant is cached,
+  else `-hf repo:quant`.
+- `{draft}` / `{draft_path}` → MLX-VLM speculative-decoding flags / the draft model's path.
 - `{model_path}` → the resolved local HF-cache snapshot directory (a real path), when
   the model (or its `repo`) is cached; otherwise falls back to `model`. Use this for
   CLIs whose `--model` flag needs a real path rather than a repo id.
-- `{reasoning}` → the task-type reasoning flags: `reasoning_flags[<level>]`, where the
-  level comes from the top-level `reasoning` map (`short` for standard tasks, `long`
-  for LONG tasks). Expands to nothing when the level has no mapping. Because the
-  level is baked in at server start, switching task types between runs restarts the
-  framework server automatically when needed.
+- `{reasoning}` → `reasoning_flags[<level>]` for the run's Thinking level (chosen in
+  the Run tab: low, medium or high). Expands to nothing when the level has no
+  mapping. The level is baked in at server start, so a run at another level
+  restarts the framework server automatically.
 - `{ctx}` → the model set's `ctx_tokens` (context window). Model sets pin this so a
   model with a smaller native window doesn't inherit a larger one the other sets
   run with; switching sets restores the covered frameworks' values.
@@ -77,9 +85,9 @@ here.
 }
 ```
 
-MTPLX loads from its own store (`~/.mtplx/models`) by repo id, so it uses
-`model_source: "mtplx"` and the `{repo}` placeholder. Reasoning is task-type driven
-via `{reasoning}` + `reasoning_flags` (the `short`/`long` levels; both default `low`):
+MTPLX reads MTPLX-format repos from the shared HF cache, so it uses
+`model_source: "mtplx"` and the `{mtplx_model}` placeholder. The run's Thinking level
+(Run tab) is applied via `{reasoning}` + `reasoning_flags`:
 
 ```json
 "mtplx": {
@@ -94,8 +102,9 @@ via `{reasoning}` + `reasoning_flags` (the `short`/`long` levels; both default `
     "low": ["--reasoning-effort", "low"],
     "medium": ["--reasoning-effort", "medium"]
   },
-  "start_cmd": ["mtplx", "serve", "--model", "{repo}",
-                "--context-window", "131072", "--max-tokens", "65536",
+  "start_cmd": ["mtplx", "serve", "--model", "{mtplx_model}",
+                "--context-window", "{ctx}", "--max-tokens", "{max_tokens}",
+                "--max-active-requests", "{slots}",
                 "{reasoning}", "--port", "7002"]
 }
 ```
@@ -136,3 +145,40 @@ else.)
 - **Harness list** — defined in `server.py` (`HARNESS_LABELS`); the UI renders it from
   `/api/harnesses`.
 - **Run history** — written to `runs/*.json`, not config.
+
+## Agent work folder
+
+`"work_dir": "work"` (top level of `config.json`, relative to the benchtest
+folder) sets where agent cells work: `<work_dir>/<harness>/<engine>-<id>/`,
+with temporary files in `<work_dir>/.tmp`. It must be inside the benchtest
+folder; a path outside it falls back to `work`. The folder is emptied at the
+start of every run; delete it (`make clean-work`) any time no run is active.
+
+Each cell folder is initialised as its own git repo. opencode and Aider
+treat the nearest enclosing git repo as their project, so without this a
+file they write with a relative name lands in the benchtest repo instead of
+the cell (git must be installed; the backend warns if `git init` fails).
+
+## Agent sandbox
+
+`"sandbox_agents": true` (the default on macOS) runs every agent program
+under `sandbox-exec`, allowed to write only to its cell folder,
+`harness-configs/` and `work/.tmp`, and to read nothing that could give
+away an answer: benchtest's answer keys, grader, code, results, logs and
+other cells, the Hugging Face datasets cache, installed benchmark packages,
+and any file anywhere whose path names HumanEval, MMLU, evalplus or `qa.py`.
+Network connections are allowed only to engines on localhost. The startup
+self-test proves each rule on your Mac (including a decoy answer file outside
+benchtest) and agent cells are refused if any check fails. Set it to `false`
+to run agents without the sandbox (also `BENCHTEST_NO_SANDBOX=1`); such
+results should not be published. The startup log says whether it is on and why.
+
+Run settings also take a `seed` (default: a fresh random seed per cell for
+raw requests, Aider and hart, and per run for pi; opencode has no seed option).
+
+## Environment variables
+
+| Variable | Default | What it does |
+|---|---|---|
+| `BENCHTEST_WORK_DIR` | `work` | Same as `work_dir`; the variable wins. Must be inside the benchtest folder. |
+| `BENCHTEST_LOG_DIR` | `logs/` | Where `bench.log` and engine logs go (the test suite points it elsewhere). |

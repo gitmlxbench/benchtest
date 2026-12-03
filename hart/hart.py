@@ -3,7 +3,7 @@
 hart — a fully agentic, resumable harness for local OpenAI-compatible
 backends on Apple Silicon (OMLX / MTPLX / MLX-LM, or any /v1 endpoint).
 
-Design: see DESIGN.md in this folder. Zero dependencies beyond Python 3.9.
+Design: see README.md in this folder. Zero dependencies beyond Python 3.9.
 
 Quick start:
   ./hart.py --framework omlx --task "Write hello.html: an HTML page with an <h1>hello</h1>"
@@ -26,6 +26,10 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+
+# hart's own state (run index, model presets): ~/.hart by default; benchtest
+# sets HART_HOME so everything it runs stays inside its own folder
+HART_HOME = os.environ.get("HART_HOME") or os.path.expanduser("~/.hart")
 
 VERSION = "0.2.0"
 CTX_CHARS_PER_TOKEN = 3.6
@@ -59,9 +63,11 @@ FRAMEWORKS = {
     },
     "mlxvlm": {
         "base_url": "http://127.0.0.1:7003/v1",
+        # ids/sizes below are EXAMPLES — edit for your machine, or pass
+        # --base-url/--model to override; server.py-driven runs always do.
         "model": "mlx-community/Qwen3.8-27B-8bit", "model_gb": 28,
         "ctx_tokens": 262144,
-        "start_hint": ("/opt/homebrew/opt/python@3.14/bin/python3 -m mlx_vlm.server "
+        "start_hint": ("python3 -m mlx_vlm.server "
                        "--model mlx-community/Qwen3.8-27B-8bit "
                        "--draft-model mlx-community/Qwen3.8-27B-MTP-8bit "
                        "--draft-kind mtp --max-tokens 65536 --port 7003"),
@@ -222,7 +228,70 @@ def register_sock(resp):
         CURRENT["sock"] = None
 
 
+# An engine that is out of memory can answer every request with a 1-2 token
+# reply: MTPLX's memory guard clamps max_tokens to what it can still allocate
+# ("max_tokens clamped to remaining context" + "allocation_failure_shed").
+# hart used to take those as real answers and burned its whole repair budget
+# (24 calls) in 3 seconds, then failed with a misleading "step still
+# incomplete". Now it backs off while the engine sheds and, if it keeps
+# shedding, stops with the real cause.
+SHED_BACKOFF_S = (5, 10, 20, 40, 60, 60)
+
+
+def shed_reply(text, rec, requested):
+    """True when a completed call looks like load shedding, not an answer: a
+    large budget was requested but the engine stopped after <= 2 tokens on
+    the length limit (or returned nothing at all)."""
+    return (requested >= 64 and not rec.get("error")
+            and (rec.get("completion_tokens") or 0) <= 2
+            and (rec.get("finish") == "length" or not text.strip()))
+
+
+def _sleep_abortable(seconds):
+    end = time.time() + seconds
+    while time.time() < end:
+        if ABORT["flag"]:
+            raise RunStopped()
+        time.sleep(max(0.0, min(1.0, end - time.time())))
+
+
 def chat_stream(state, messages, max_tokens=None):
+    """One streaming completion (see _chat_stream_once), retried with backoff
+    while the engine sheds requests for lack of memory."""
+    requested = max_tokens or state["budget"]["per_call_max_tokens"]
+    for attempt in range(len(SHED_BACKOFF_S) + 1):
+        text, rec = _chat_stream_once(state, messages, max_tokens)
+        if not shed_reply(text, rec, requested):
+            if attempt:
+                rec["shed_retries"] = attempt
+            return text, rec
+        if attempt == len(SHED_BACKOFF_S):
+            break
+        wait = SHED_BACKOFF_S[attempt]
+        print(f"⚠ engine shed the request ({rec.get('completion_tokens')}-token "
+              f"reply, finish={rec.get('finish')}) — likely out of memory; "
+              f"retrying in {wait}s ({attempt + 1}/{len(SHED_BACKOFF_S)})",
+              file=sys.stderr, flush=True)
+        _sleep_abortable(wait)
+    raise RunFailed(
+        f"engine is shedding requests: {len(SHED_BACKOFF_S) + 1} replies in a "
+        f"row stopped after {rec.get('completion_tokens')} token(s) "
+        f"(finish={rec.get('finish')}) over {sum(SHED_BACKOFF_S)}s — the server "
+        f"is out of memory; run fewer parallel users or a smaller context")
+
+
+def _parse_ctk(text):
+    """--chat-template-kwargs as a dict (empty when unset or not an object)."""
+    if not text:
+        return {}
+    try:
+        v = json.loads(text)
+    except ValueError:
+        return {}
+    return v if isinstance(v, dict) else {}
+
+
+def _chat_stream_once(state, messages, max_tokens=None):
     """One streaming completion. Returns (text, call_record). Aborts cleanly
     on SIGTERM (socket shutdown → EOF-with-flag → RunStopped)."""
     cfg = state["backend"]
@@ -233,6 +302,16 @@ def chat_stream(state, messages, max_tokens=None):
             "stream": True}
     if state["budget"].get("seed") is not None:
         body["seed"] = state["budget"]["seed"]
+    if state["budget"].get("top_p") is not None:
+        body["top_p"] = state["budget"]["top_p"]
+    if state["budget"].get("top_k") is not None:
+        body["top_k"] = state["budget"]["top_k"]
+    ctk = dict(state["budget"].get("chat_template_kwargs") or {})
+    if state["budget"].get("no_thinking"):
+        # the standard switch for Qwen-style chat templates
+        ctk["enable_thinking"] = False
+    if ctk:
+        body["chat_template_kwargs"] = ctk
     ratio = state.get("token_ratio") or CTX_CHARS_PER_TOKEN
     prompt_est = sum(est_tokens(m.get("content", ""), ratio) for m in messages)
     if VERBOSE:
@@ -353,13 +432,14 @@ def chat_stream(state, messages, max_tokens=None):
     except RunStopped:
         raise
     except urllib.error.HTTPError as e:
-        raise RunFailed(f"backend HTTP {e.code}: {str(e.read()[:200] if hasattr(e, 'read') else e)}")
+        raise RunFailed(
+            f"backend HTTP {e.code}: {str(e.read()[:200] if hasattr(e, 'read') else e)}") from e
     except (ConnectionError, urllib.error.URLError, OSError, socket.timeout) as e:
         rec = {"ts": now(), "ttft": None, "pp": None, "tgs": None, "tps": None,
                "prompt_tokens": None, "completion_tokens": 0, "wall": None,
                "finish": None, "model": cfg["model"], "error": str(e)[:200]}
         if ABORT["flag"]:
-            raise RunStopped()
+            raise RunStopped() from None
         return "", rec
 
 
@@ -436,7 +516,12 @@ def fresh_state(args, goal, workdir):
                    "per_call_max_tokens": (args.per_call_tokens or
                                            EFFORT_MAX_TOKENS.get(args.effort, 8192)),
                    "time_budget": args.time_budget, "temperature": args.temperature,
+                   "top_p": getattr(args, "top_p", None),
+                   "top_k": getattr(args, "top_k", None),
                    "effort": args.effort, "seed": args.seed,
+                   "no_thinking": bool(getattr(args, "no_thinking", False)),
+                   "chat_template_kwargs": _parse_ctk(
+                       getattr(args, "chat_template_kwargs", None)),
                    "max_fix_rounds": args.max_fix_rounds,
                    "repair_rounds": args.repair_rounds,
                    "epochs": args.epochs},
@@ -673,7 +758,7 @@ def agent_connection(state):
     except Exception as e:
         fw = FRAMEWORKS.get(cfg.get("framework") or "", {})
         hint = f"\n  start it: {fw['start_hint']}" if fw else ""
-        raise RunFailed(f"backend not reachable at {cfg['base_url']} ({e}).{hint}")
+        raise RunFailed(f"backend not reachable at {cfg['base_url']} ({e}).{hint}") from e
     if cfg["model"] not in ids:
         if len(ids) == 1:
             state["backend"]["model"], adopted = ids[0], True
@@ -1030,7 +1115,7 @@ def validate_action_args(action, args):
     for k in args:
         if k not in required and k not in optional:
             return (f"unexpected arg '{k}' for {action}", None)
-    for k, typ in required.items():
+    for k in required:
         v = args.get(k)
         if not isinstance(v, str) or not v:
             return (f"args.{k} must be a non-empty string", None)
@@ -1046,6 +1131,12 @@ def validate_action_args(action, args):
 
 def execute_action(state, action, args, step_id=None):
     workdir = state["workdir"]
+    # the jail root is the REAL absolute workdir, computed once: comparing a
+    # possibly-RELATIVE joined path against an absolute prefix rejected every
+    # write for standalone runs started with a relative --workdir (hart's own
+    # documented quick start). realpath also refuses symlinked escapes.
+    jail_root = os.path.realpath(os.path.abspath(workdir))
+    jail = jail_root + os.sep
     hint, valid_form = validate_action_args(action, args)
     if hint:
         result = {"error": hint}
@@ -1056,8 +1147,8 @@ def execute_action(state, action, args, step_id=None):
         raw_path = args.get("path", "").split("#", 1)[0].strip()
         if ".." in raw_path or os.path.isabs(raw_path):
             return {"error": f"path must be relative to the workdir (got {raw_path!r})"}
-        path = os.path.normpath(os.path.join(workdir, raw_path))
-        if not path.startswith(os.path.abspath(workdir) + os.sep):
+        path = os.path.realpath(os.path.join(workdir, raw_path))
+        if not path.startswith(jail):
             return {"error": "path escapes workdir"}
         content = args.get("content")
         if len(content) < 10:
@@ -1076,7 +1167,7 @@ def execute_action(state, action, args, step_id=None):
                 f"step — finalize it instead of rewriting again.")
         os.makedirs(os.path.dirname(path) or workdir, exist_ok=True)
         atomic_write(path, content)
-        rel = os.path.relpath(path, workdir)
+        rel = os.path.relpath(path, jail_root)
         if rel not in state["artifacts"]:
             state["artifacts"].append(rel)
         return {"ok": f"wrote {rel} ({len(content)} B)"}
@@ -1084,8 +1175,8 @@ def execute_action(state, action, args, step_id=None):
         raw_path = args.get("path", "").split("#", 1)[0].strip()
         if ".." in raw_path or os.path.isabs(raw_path):
             return {"error": "path must be relative to the workdir"}
-        path = os.path.normpath(os.path.join(workdir, raw_path))
-        if not path.startswith(os.path.abspath(workdir) + os.sep):
+        path = os.path.realpath(os.path.join(workdir, raw_path))
+        if not path.startswith(jail):
             return {"error": "path escapes workdir"}
         content = args.get("content", "")
         if len(content) < 1:
@@ -1093,15 +1184,15 @@ def execute_action(state, action, args, step_id=None):
         existed = os.path.exists(path)
         with open(path, "a", encoding="utf-8") as f:
             f.write(content)
-        rel = os.path.relpath(path, workdir)
+        rel = os.path.relpath(path, jail_root)
         if rel not in state["artifacts"]:
             state["artifacts"].append(rel)
         return {"ok": f"{'appended' if existed else 'created'} {rel} "
                       f"(+{len(content)} B, total {os.path.getsize(path)} B)"}
     if action == "read_file":
         rp = args.get("path", "").split("#", 1)[0].strip()
-        path = os.path.normpath(os.path.join(workdir, rp))
-        if not path.startswith(os.path.abspath(workdir) + os.sep) or not os.path.isfile(path):
+        path = os.path.realpath(os.path.join(workdir, rp))
+        if not path.startswith(jail) or not os.path.isfile(path):
             return {"error": "file not found in workdir"}
         with open(path, encoding="utf-8", errors="replace") as f:
             lines = f.readlines()
@@ -1111,12 +1202,14 @@ def execute_action(state, action, args, step_id=None):
         return {"path": args.get("path"), "total_lines": len(lines),
                 "lines": f"{start}-{end}", "content": sel[:8000]}
     if action == "list_files":
-        sub = os.path.normpath(os.path.join(
+        sub = os.path.realpath(os.path.join(
             workdir, (args or {}).get("path") or ""))
-        if not sub.startswith(os.path.abspath(workdir) + os.sep):
+        # sub == the workdir root itself is legitimate (list_files with no
+        # path) — only require it to be INSIDE the jail otherwise
+        if sub != jail_root and not sub.startswith(jail):
             return {"error": "path escapes workdir"}
         if os.path.isfile(sub):
-            return {"file": os.path.relpath(sub, workdir),
+            return {"file": os.path.relpath(sub, jail_root),
                     "lines": sum(1 for _ in open(sub, errors="replace"))}
         entries = []
         for dirpath, dirnames, filenames in os.walk(sub):
@@ -1125,7 +1218,7 @@ def execute_action(state, action, args, step_id=None):
                                         ".git")]
             for fn in filenames:
                 p = os.path.join(dirpath, fn)
-                entries.append(f"{os.path.relpath(p, workdir)} "
+                entries.append(f"{os.path.relpath(p, jail_root)} "
                                f"({os.path.getsize(p)} B)")
                 if len(entries) >= 60:
                     entries.append("… (use read_file / run_shell for more)")
@@ -1195,6 +1288,9 @@ def run_action_batch(state, bb, step, act):
                 del keep[stale]
         if not state.get("_quiet"):
             target = args_.get('path') or args_.get('cmd') or ''
+            if action == "read_file" and (args_.get("start") or args_.get("end")):
+                # the range makes chunked reads of a long file distinct
+                target += f" L{args_.get('start') or 1}-{args_.get('end') or 'end'}"
             if "error" in result:
                 print(f"⚠ {action} {target}: "
                       f"{str(result.get('error'))[:60]}", flush=True)
@@ -1516,7 +1612,7 @@ def agent_building(state):
             continue
         state["_trunc_streak"] = 0
         done_summary, executed, had_write = run_action_batch(
-            state, bb, step, act, state["steps"])
+            state, bb, step, act)
         if done_summary is None and not executed and \
                 state["pipeline"]["planning"]["status"] == "running":
             return None  # loop ladder sent control back to Planning
@@ -1886,7 +1982,7 @@ def finish_metrics(state, bb, status, error=None):
 
 
 def registry_append(state, status):
-    reg = os.path.expanduser("~/.hart/runs-index.jsonl")
+    reg = os.path.join(HART_HOME, "runs-index.jsonl")
     os.makedirs(os.path.dirname(reg), exist_ok=True)
     with open(reg, "a", encoding="utf-8") as f:
         f.write(json.dumps({"run_id": state["run_id"], "ts": now(),
@@ -1902,7 +1998,7 @@ def registry_append(state, status):
 # full agentic pipeline (with narration) for tasks. Framework/model config
 # lives in ~/.hart/models.json (seeded from the presets on first run).
 # ---------------------------------------------------------------------------
-HART_CONFIG = os.path.expanduser("~/.hart/models.json")
+HART_CONFIG = os.path.join(HART_HOME, "models.json")
 
 QUICK_RE = re.compile(
     r"^(hi|hey|hello|yo|sup|thanks|thank you|ok|okay|what|who|how|why|when|"
@@ -1947,11 +2043,6 @@ def _probe_backend(fw_name):
         print(f"hart: unknown framework '{fw_name}' (see /frameworks)", flush=True)
         return None
     print(f"[connection] probing {cfg['base_url']} …", flush=True)
-    state = {"backend": {"base_url": cfg["base_url"], "model": cfg["model"],
-                         "api_key": "bench", "framework": fw_name},
-             "budget": {"ctx_tokens": cfg.get("ctx_tokens", 262144),
-                        "temperature": 0.4, "per_call_max_tokens": 8192,
-                        "seed": None}}
     try:
         import urllib.request as _u
         with _u.urlopen(cfg["base_url"].rstrip("/") + "/models", timeout=8) as r:
@@ -2071,7 +2162,7 @@ def interactive_mode():
                   "  /exit                leave\n"
                   "  plain text           auto: quick question → direct answer;\n"
                   "                      task → plan/build/validate pipeline\n"
-                  "  config: ~/.hart/models.json", flush=True)
+                  "  config: " + HART_CONFIG, flush=True)
             continue
         if line == "/frameworks":
             for name, c in sorted(FRAMEWORKS.items()):
@@ -2170,7 +2261,7 @@ def find_resume_root(start):
 
 
 def cmd_runs(args):
-    reg = os.path.expanduser("~/.hart/runs-index.jsonl")
+    reg = os.path.join(HART_HOME, "runs-index.jsonl")
     if not os.path.exists(reg):
         print("no hart runs recorded yet")
         return 0
@@ -2217,6 +2308,10 @@ def main(argv):
                          "auto-continues across epochs by default; you never "
                          "need this for long tasks")
     ap.add_argument("--temperature", type=float, default=0.4)
+    ap.add_argument("--top-p", type=float, default=None,
+                    help="top_p sent on every request (default: the server's)")
+    ap.add_argument("--top-k", type=int, default=None,
+                    help="top_k sent on every request (default: the server's)")
     ap.add_argument("--effort", choices=["low", "medium", "high"], default="medium")
     ap.add_argument("--per-call-tokens", type=int, default=None,
                     help="default: low=4096, medium=8192, high=16384 by --effort")
@@ -2234,6 +2329,12 @@ def main(argv):
                          "markdown checklist, e.g. a FIXPLAN.md written by an "
                          "earlier analysis run)")
     ap.add_argument("--seed", type=int, default=None)
+    ap.add_argument("--no-thinking", action="store_true",
+                    help="ask the model not to think (sends "
+                         "chat_template_kwargs.enable_thinking=false)")
+    ap.add_argument("--chat-template-kwargs", default=None,
+                    help="JSON object sent as chat_template_kwargs on every "
+                         "request (e.g. '{\"reasoning_effort\": \"medium\"}')")
     ap.add_argument("--verbose", action="store_true",
                     help="dump model wire I/O to stderr")
     ap.add_argument("--dry-run", action="store_true",

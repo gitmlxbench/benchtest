@@ -4,7 +4,6 @@ its name so the invocation log doubles as the review log."""
 import asyncio
 import json
 import os
-import sys
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
@@ -34,8 +33,6 @@ async def main():
             print("── bench_state ──────────────────────────────")
             print(f"running={state['running']}  step={(state.get('current_step') or '')[:60]}")
             print(f"campaign={c.get('status')}  run {(c.get('index') or 0) + 1}/{c.get('plan_total')}")
-            bad = [x for x in state.get("results", [])
-                   if x.get("status") not in ("done", None) or x.get("error")]
             for x in state.get("results", []):
                 flag = "⚠" if x.get("error") else " "
                 print(f"  {flag} {x.get('framework')}/{x.get('harness'):<9} "

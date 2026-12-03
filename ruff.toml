@@ -1,0 +1,18 @@
+# Lint config for benchtest. Bug-prone classes are hard errors; purely
+# stylistic rules (SIM105 suppress style, E741 single-letter names in
+# math-heavy code, SIM115 logging open()s) are deliberately not enabled so
+# the signal stays green.
+line-length = 200
+target-version = "py39"
+exclude = ["fixtures", "tests/grader_proof"]   # planted defects / verbatim model output
+
+[lint]
+select = [
+    "F",    # pyflakes — real bugs (unused/undefined, f-string issues)
+    "E9",   # syntax errors
+    "B",    # bugbear — mutable defaults, raise-without-from, etc.
+    "W605", # invalid escape sequences
+]
+
+[lint.per-file-ignores]
+"tests/*" = ["E501"]

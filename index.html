@@ -3,28 +3,36 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Apple Silicon LLM Benchmark</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%239aa8ff'/%3E%3Cpath d='M3 12V8M6.5 12V5M10 12V9M13 12V3' stroke='%2315171c' stroke-width='2'/%3E%3C/svg%3E">
+<title>benchtest — local LLM benchmark</title>
 <style>
   :root {
-    --bg: #0d1117;
-    --panel: #161b22;
-    --panel2: #1c2129;
-    --border: #30363d;
-    --text: #e6edf3;
-    --muted: #8b949e;
-    --accent: #58a6ff;
-    --green: #3fb950;
-    --red: #f85149;
-    --amber: #d29922;
+    /* graphite + soft indigo: an instrument panel, not a code host */
+    --bg: #15171c;
+    --panel: #1d2027;
+    --panel2: #252932;
+    --border: #343946;
+    --line: #343946;
+    --text: #e9ebef;
+    --muted: #9ba1ad;
+    --accent: #9aa8ff;
+    --accent-bg: #262c4a;
+    --green: #5fd38d;
+    --red: #ff6b6b;
+    --amber: #f2b84b;
     --mono: ui-monospace, "SF Mono", Menlo, monospace;
+    --num: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
     background: var(--bg); color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    font-size: 13px; padding: 16px; max-width: 1280px; margin: 0 auto;
+    font-size: 13px; padding: 20px 24px; max-width: 1360px; margin: 0 auto;
+    font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
   }
-  h1 { font-size: 17px; font-weight: 700; margin-bottom: 2px; }
+  h1 { font-size: 21px; font-weight: 700; letter-spacing: -.01em; margin-bottom: 2px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  a { color: var(--accent); }
   .subtitle { color: var(--muted); font-size: 11.5px; margin-bottom: 14px; }
   .row { display: flex; gap: 12px; align-items: stretch; flex-wrap: wrap; }
 
@@ -35,8 +43,8 @@
     border-radius: 10px; padding: 10px 14px; min-width: 200px; flex: 1;
   }
   .ram-card { max-width: 230px; }
-  .card-label { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 6px; }
-  .ram-value { font-size: 24px; font-weight: 700; color: var(--accent); font-family: var(--mono); }
+  .card-label { font-size: 11.5px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+  .ram-value { font-size: 26px; font-weight: 700; color: var(--text); letter-spacing: -.02em; }
   .ram-sub { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
   .fw-name { font-weight: 700; font-size: 13px; display: flex; align-items: center; gap: 8px; }
   .fw-model { color: var(--muted); font-size: 11px; font-family: var(--mono); margin-top: 3px; word-break: break-all; }
@@ -50,9 +58,10 @@
     background: var(--panel); border: 1px solid var(--border);
     border-radius: 10px; padding: 14px; margin-bottom: 14px;
   }
-  .panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin-bottom: 10px; }
+  .panel h2 { font-size: 14px; font-weight: 650; color: var(--text); margin-bottom: 10px; }
+  .panel h2 .hint, .hint { font-weight: 400; color: var(--muted); font-size: 12px; }
   label { font-size: 11px; color: var(--muted); display: block; margin-bottom: 4px; }
-  select, input[type=number] {
+  select, input[type=number], input[type=text], input:not([type]) {
     background: var(--panel2); color: var(--text); border: 1px solid var(--border);
     border-radius: 6px; padding: 7px 9px; font-size: 12.5px; width: 100%;
     font-family: var(--mono);
@@ -66,7 +75,7 @@
     padding: 8px 13px; user-select: none; font-size: 12.5px;
   }
   .harness-chip input { accent-color: var(--accent); }
-  .harness-chip.on { border-color: var(--accent); background: #16233a; }
+  .harness-chip.on { border-color: var(--accent); background: var(--accent-bg); }
 
   .settings-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 10px; }
 
@@ -83,15 +92,16 @@
   button.primary:hover { background: #2ea043; }
   button.primary:disabled { opacity: .45; cursor: not-allowed; }
   button.danger { background: #da3633; border-color: #f85149; }
-  button.mini {
+  button.mini, a.mini {
     background: var(--panel2); color: var(--accent); border: 1px solid var(--border);
     border-radius: 6px; padding: 4px 12px; font-size: 11.5px; cursor: pointer; font-weight: 600;
   }
-  button.mini:hover { border-color: var(--accent); }
+  button.mini:hover, a.mini:hover { border-color: var(--accent); }
 
   table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  th { text-align: left; color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; padding: 7px 9px; border-bottom: 1px solid var(--border); }
-  td { padding: 8px 9px; border-bottom: 1px solid #21262d; font-family: var(--mono); font-size: 11.5px; }
+  th { text-align: left; color: var(--muted); font-size: 11.5px; font-weight: 600; padding: 7px 9px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { padding: 8px 9px; border-bottom: 1px solid #2a2e37; font-size: 12px; }
+  td.mono, .mono { font-family: var(--mono); font-size: 11.5px; }
   tr.running td { background: #1a2a1e; }
   .tag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 10.5px; font-weight: 600; }
   .tag.ok { background: #12261e; color: var(--green); }
@@ -107,7 +117,9 @@
 
   #activity {
     background: #0a0e14; border: 1px solid var(--border); border-radius: 8px;
-    height: 420px; overflow-y: auto; padding: 10px;
+    /* definite 0px basis: a % basis resolves to content height here and the
+       full log (100k+ px) stretches the whole column instead of scrolling */
+    flex: 1 1 0px; height: 0px; min-height: 260px; overflow-y: auto; padding: 10px;
     font-family: var(--mono); font-size: 11px; line-height: 1.75;
   }
   #activity .t { color: #6e7681; margin-right: 8px; }
@@ -115,6 +127,54 @@
   #activity .harn { color: #db61a2; }
   #activity .ok { color: var(--green); }
   #activity .err { color: var(--red); }
+  /* the live harness panel owns its space and can never be overlapped:
+     the recommendation panel below shrinks, caps at 60% of the column and
+     scrolls internally when its table is tall */
+  #parBriefPanel { flex: 0 1 auto; min-height: 0; max-height: 58vh;
+                   overflow-y: auto; }
+  .controls:has(.runmode) { flex-wrap: wrap; }
+  .curve-ctl { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; margin-bottom: 8px; }
+  .curve-ctl select { width: auto; padding: 4px 6px; margin-left: 4px; }
+  .curve-legend { font-size: 12.5px; line-height: 1.9; min-height: 20px; }
+  #curveCanvas { width: 100%; display: block; }
+  .runmode { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1 0 100%; margin-bottom: 6px; }
+  .rm-opt { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; padding: 7px 12px; border: 1px solid var(--border);
+    border-radius: 8px; cursor: pointer; font-size: 12px; }
+  .rm-opt small { display: block; color: var(--muted); font-size: 10.5px; font-weight: 400; }
+  .rm-opt:has(input:checked) { border-color: var(--accent); background: rgba(88,166,255,.08); }
+  .rm-ctx { display: flex; align-items: center; gap: 6px; font-size: 12px; padding: 0 4px; }
+  .rm-ctx select { width: auto; padding: 4px 6px; }
+  .rm-note { font-size: 11px; color: var(--muted); flex-basis: 100%; }
+  .rec-in { width: auto !important; padding: 2px 5px !important; font-size: 11px !important; display: inline-block; }
+  .rec-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .rec-table th { color: var(--muted); font-weight: 600; text-align: left; padding: 4px 6px;
+    border-bottom: 1px solid var(--border); vertical-align: bottom; }
+  .rec-table td { padding: 6px; vertical-align: top; }
+  .rec-n { font-size: 16px; font-weight: 800; }
+  .rec-n.ok { color: var(--green); } .rec-n.mid { color: var(--amber); } .rec-n.low { color: var(--red); }
+  .rec-n.na { color: var(--muted); }
+  .rec-sub { color: var(--muted); font-size: 10px; line-height: 1.4; }
+  .memstrip { display: flex; gap: 3px; flex-wrap: wrap; }
+  .memstrip span { min-width: 34px; text-align: center; padding: 2px 3px; border-radius: 4px;
+    font-size: 10px; line-height: 1.25; background: var(--panel2); color: var(--muted); }
+  .memstrip span b { display: block; font-size: 10.5px; color: var(--text); font-weight: 600; }
+  .memstrip .fit { background: #1f3b2b; } .memstrip .tight { background: #3d3418; }
+  .memstrip .over { background: #3d2a18; } .memstrip .proven { background: #2a2f4d; }
+  .memstrip .no { background: #3d1f22; } .memstrip .no b { color: var(--red); }
+  .memstrip .rec { outline: 1.5px solid var(--accent); }
+  .rec-sum li { margin-bottom: 3px; }
+  /* task multi-select dropdown: a button + a checkbox popover */
+  .taskDD { position: relative; display: block; }
+  #taskDDBtn { width: 100%; text-align: left; display: flex; justify-content: space-between; }
+  .taskDD-panel { position: absolute; z-index: 40; top: calc(100% + 4px); left: 0; right: 0;
+    min-width: min(640px, 92vw);
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px; max-height: 72vh; overflow-y: auto;
+    box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+  .taskDD-panel .harness-chip { justify-content: flex-start; margin: 0; white-space: normal;
+    line-height: 1.35; padding: 7px 9px; }
+  #taskGrid { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 4px !important; }
 
   /* chart */
   .chart-tabs { display: flex; gap: 6px; margin-bottom: 10px; align-items: center; }
@@ -122,35 +182,77 @@
     background: var(--panel2); color: var(--muted); border: 1px solid var(--border);
     border-radius: 6px; padding: 4px 14px; font-size: 11px; font-weight: 700; cursor: pointer;
   }
-  .ctab.on { color: #fff; border-color: var(--accent); background: #16233a; }
+  .ctab.on { color: #fff; border-color: var(--accent); background: var(--accent-bg); }
+  .pagetabs { display: flex; gap: 2px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
+  .ptab { background: none; border: none; color: var(--muted); font-size: 13.5px; font-weight: 600;
+    padding: 9px 14px; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .ptab:hover { color: var(--text); }
+  .ptab.on { color: var(--text); border-bottom-color: var(--accent); }
+  /* benchmarks tab */
+  .bfilters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-bottom: 14px; }
+  .bfilters label { margin: 0 0 4px; }
+  .bfilters select { width: auto; min-width: 150px; font-family: inherit; }
+  .btable td { vertical-align: middle; }
+  .btable td.n { text-align: right; white-space: nowrap; }
+  .btable th.n { text-align: right; }
+  .bar { position: relative; display: inline-block; min-width: 92px; text-align: right; padding: 2px 6px; border-radius: 4px; overflow: hidden; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent-bg); z-index: 0; border-radius: 4px; }
+  .bar b { position: relative; z-index: 1; font-weight: 600; }
+  .bar.best i { background: #23452f; }
+  .bar.best b { color: var(--green); }
+  .delta { color: var(--muted); font-size: 10.5px; margin-left: 4px; }
+  .heat td.h { text-align: center; font-weight: 600; }
+  .empty { color: var(--muted); padding: 18px 4px; }
+  .sec { margin: 22px 0 8px; font-size: 15px; font-weight: 650; }
+  .sec + p { color: var(--muted); font-size: 12px; margin-bottom: 10px; max-width: 80ch; line-height: 1.5; }
   .chart-note { font-size: 10px; color: var(--muted); margin-left: auto; }
   #chart { width: 100%; display: block; background: #0a0e14; border: 1px solid var(--border); border-radius: 8px; }
 
   .stat-bar { display: flex; gap: 18px; margin-bottom: 10px; flex-wrap: wrap; }
-  .stat b { font-family: var(--mono); font-size: 15px; color: var(--accent); }
-  .stat span { color: var(--muted); font-size: 10.5px; }
+  .stat b { font-size: 16px; color: var(--text); }
+  .results-link { font-size: 12.5px; color: var(--accent); align-self: center; text-decoration: underline; }
+  .results-link.off { color: var(--muted); pointer-events: none; text-decoration: none; opacity: .6; }
+  .rep-table { border-collapse: collapse; font-size: 12.5px; margin: 4px 0 18px; }
+  .rep-table th, .rep-table td { padding: 5px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+  .rep-table th:first-child, .rep-table td:first-child { text-align: left; }
+  .rep-table td.low { background: rgba(56, 139, 253, .22); font-weight: 600; }
+  .rep-table tr.total td { font-weight: 600; border-top: 2px solid var(--border); }
+  .rep-h { font-size: 13.5px; margin: 6px 0 2px; }
+  .rep-sub { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+  .stat span { color: var(--muted); font-size: 11.5px; }
   .controls { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
   .spacer { flex: 1; }
   #runStatus { font-size: 11.5px; color: var(--amber); }
+  @media (max-width: 760px) {
+    body { padding: 12px; }
+    .settings-grid { grid-template-columns: repeat(2, 1fr); }
+    .ram-card { max-width: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
 
-<h1>Apple Silicon LLM Benchmark</h1>
-<div class="subtitle">Local framework &amp; harness comparison &middot; <span id="fwSubtitle">…</span></div>
-
-<div class="chart-tabs" style="margin-bottom:14px;">
-  <button class="ctab on" id="tab-dash" onclick="showTab('dash')">Dashboard</button>
-  <button class="ctab" id="tab-compare" onclick="showTab('compare')">📊 Benchmark Summary</button>
-  <button class="ctab" id="tab-history" onclick="showTab('history')">🕘 Previous Results</button>
+<div style="display:flex;align-items:center;gap:12px">
+  <h1 style="flex:1">benchtest</h1>
+  <span id="restartNote" class="hint" style="font-size:12px"></span>
+  <button class="mini" id="restartBtn" onclick="restartBackend()" title="Stops any engines this backend started and reloads the backend with the code on disk. Disabled while a run is in progress.">Restart backend</button>
 </div>
+<div class="subtitle">Local LLM engines and agent harnesses, measured on this Mac. Engines: <span id="fwSubtitle">…</span> <span id="verTag"></span></div>
+
+<nav class="pagetabs" role="tablist">
+  <button class="ptab on" id="tab-dash" role="tab" onclick="showTab('dash')">Run</button>
+  <button class="ptab" id="tab-compare" role="tab" onclick="showTab('compare')">Benchmarks</button>
+  <button class="ptab" id="tab-history" role="tab" onclick="showTab('history')">Run history</button>
+  <button class="ptab" id="tab-setup" role="tab" onclick="showTab('setup')">Setup</button>
+</nav>
 
 <div id="page-dash">
 
 <!-- ===== TOP STRIP : RAM + FRAMEWORK STATUS (cards rendered from /api/frameworks) ===== -->
 <div class="topstrip">
   <div class="ram-card">
-    <div class="card-label" title="Physical memory − memory used (Activity Monitor semantics). Cached files are not counted as used — they are reclaimable on demand.">Available Free RAM</div>
+    <div class="card-label" title="Physical memory − memory used (Activity Monitor semantics). Cached files are not counted as used — they are reclaimable on demand.">Free memory</div>
     <div class="ram-value" id="freeRam">-- GB</div>
     <div class="ram-sub" id="ramSub">of -- GB total</div>
   </div>
@@ -185,20 +287,59 @@
     <div class="panel">
       <h2>Task &amp; Model Settings</h2>
       <label>Tasks <span style="font-weight:400;color:var(--muted)">(tick one, some, or all — Run Benchmark runs them in order)</span></label>
-      <div class="harness-grid" id="taskGrid"></div>
-      <div id="reasoningNote" style="margin-top:6px;font-size:11px;color:var(--muted)"></div>
+      <div class="taskDD">
+        <button class="mini" id="taskDDBtn" type="button"
+                onclick="toggleTaskDD(event)" style="padding:8px 12px;font-size:12.5px"><span id="taskDDLabel">Tasks</span><span>▾</span></button>
+        <div class="taskDD-panel" id="taskDDPanel" style="display:none">
+          <div style="display:flex;gap:6px;margin-bottom:6px">
+            <button class="mini" type="button" onclick="setAllTasks(true)">All</button>
+            <button class="mini" type="button" onclick="setAllTasks(false)">None</button>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:1px" id="taskGrid"></div>
+        </div>
+      </div>
       <div class="settings-grid">
         <div><label>Temperature</label><input type="number" id="temp" value="0.7" step="0.1" min="0" max="2"></div>
-        <div><label>Max tokens (agents)</label><input type="number" id="maxTok" value="65536" step="256" min="64"></div>
-        <div><label title="Every cell (one framework × harness × task) is stopped at this wall-clock cap; its partial artifact is kept and the cell is recorded as a timeout error. Applies to runs started from the dashboard; campaigns use the cell_timeout_s config default">Max cell run time (min)</label><input type="number" id="cellMin" value="120" step="5" min="5" max="360"></div>
-        <div><label>Top P</label><input type="number" id="topP" value="0.95" step="0.05" min="0" max="1"></div>
+        <div><label title="How much every engine may think before answering, for the whole run (fixed once it starts). Low = thinking off on every engine. Medium (default) and high turn thinking on: OMLX and MTPLX get that reasoning effort, MLX-Serve and llama.cpp a 4,096 / 16,384-token thinking budget, MLX-VLM thinking on (it has no levels).">Thinking level</label>
+          <select id="reasoningSel"><option value="low">Low — thinking off</option><option value="medium" selected>Medium</option><option value="high">High</option></select></div>
+        <div><label title="Every task run (one framework × harness × task) is stopped at this wall-clock cap; its partial artifact is kept and the run is recorded as a timeout error. Applies to runs started from the dashboard; campaigns use a 2 h default">Max task run time (min)</label><input type="number" id="cellMin" value="120" step="5" min="5" max="360"></div>
+        <div><label title="The same cap for the LONG build tasks (marked LONG in the task list), which are designed to take longer than everyday tasks, and for HumanEval (marked long time limit: all 164 problems through an agent harness)">Long-task run time (min)</label><input type="number" id="cellMinLong" value="45" step="5" min="5" max="360"></div>
+        <div><label title="Parallel only: how many concurrent sessions run. More sessions than ticked tasks cycles the task list — the concurrency sweep. Empty = one session per ticked task">Parallel users</label><input type="number" id="parUsers" step="1" min="1" max="64" placeholder="= tasks"></div>
+        <div><label title="What one kWh of electricity costs you. Used to turn the measured energy into a cost in the Results report. The default is a typical US residential rate; put in your own tariff.">Electricity ($/kWh)</label><input type="number" id="elecRate" value="0.17" step="0.01" min="0" max="5"></div>
+        <div><label title="How many times each cell repeats. 2+ unlocks p50/p90/p99 latency and tok/s statistics per framework × harness × task in the saved run and the cell detail view">Repeats</label><input type="number" id="repeats" value="1" step="1" min="1" max="5"></div>
       </div>
+      <div style="margin-top:4px;font-size:11px;color:var(--muted)" id="maxTokLine"></div>
     </div>
 
     <div class="panel" style="flex: 1; display: flex; flex-direction: column;">
       <h2>Prompt <span style="font-weight:400;color:var(--muted)">(editable when ✏️ Custom is ticked; named tasks run their own prompt)</span></h2>
       <textarea id="promptBox" spellcheck="false" style="flex: 1;"></textarea>
       <div class="controls">
+        <div class="runmode" role="radiogroup" aria-label="How to run the ticked tasks">
+          <label class="rm-opt" title="Each ticked task runs on its own, one after another — one user at a time.">
+            <input type="radio" name="runMode" value="single">
+            <span><b>Single user</b><small>tasks run one after another</small></span></label>
+          <label class="rm-opt" title="Every ticked task runs at the same time against each engine — one user per task (or the Parallel users count in Settings).">
+            <input type="radio" name="runMode" value="parallel">
+            <span><b>Parallel users</b><small>ticked tasks run at once, one user each</small></span></label>
+          <label class="rm-ctx" title="The context window each user gets. Every engine is started with this value, and the reply cap is kept within it. Model default uses the model set's own window (single user only). The Parallel users panel estimates how many users fit at this size.">
+            Context per user
+            <select id="runCtx">
+              <option value="">Model default</option>
+              <option value="16384">16K</option><option value="32768">32K</option>
+              <option value="65536">64K</option><option value="131072">128K</option>
+              <option value="262144">256K</option>
+            </select></label>
+          <label class="rm-ctx" id="sweepWrap" title="Optional. Runs the benchmark once per user count, from left to right, and draws the Concurrency curve on the Benchmarks tab. Tick one task for the cleanest curve: users cycle through the ticked tasks.">
+            Sweep users <input id="sweepUsers" placeholder="e.g. 1,2,4,8" style="width:110px;padding:4px 6px"></label>
+          <span class="rm-note" id="runCtxNote"></span>
+          <span class="rm-note" id="energyNote"></span>
+          <input type="checkbox" id="parallelToggle" hidden>
+        </div>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-right:10px"
+               title="ON: a watchdog stops multi-user runs gracefully when hard-free RAM stays under ~2% for ~96s with cells in flight (completed cells are saved), and engines wait for the previous one's memory to release before starting. OFF: never stop, never wait — raw behavior, kernel-panic risk is yours. Recorded per run as memory_guard.">
+          <input type="checkbox" id="memGuardToggle"> Memory guard
+        </label>
         <button class="primary" id="runBtn" onclick="startRun()">▶ Run Benchmark</button>
         <button class="primary danger" id="stopBtn" onclick="stopRun()" disabled>■ Stop</button>
         <span class="spacer"></span>
@@ -208,23 +349,35 @@
   </div>
 
   <!-- ===== RIGHT : ACTIVITY + CHART ===== -->
-  <div style="flex: 1; min-width: 360px; display: flex; flex-direction: column;">
-    <div class="panel">
+  <div style="flex: 1; min-width: 360px; display: flex; flex-direction: column; min-height: 0; overflow: hidden;">
+    <div class="panel" id="actPanel" style="flex: 1 1 0px; display: flex; flex-direction: column; min-height: 160px;">
       <h2>Live Harness Activity
         <span style="float:right;font-weight:400;text-transform:none;letter-spacing:0">
           <button class="mini" onclick="expandActivity()">⤢ Expand</button></span>
       </h2>
       <div id="activity"></div>
     </div>
-    <div class="panel">
+    <div class="panel" id="parBriefPanel">
+      <h2>Parallel users <span class="hint">how many fit per engine, and the memory as you add them</span>
+        <span style="float:right;font-weight:400;text-transform:none;letter-spacing:0">
+          <button class="mini" onclick="loadRecommend()" title="Recompute">↻</button></span></h2>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:11px;color:var(--muted);margin-bottom:8px">
+        <span id="recCtxLabel">Context per user: 64K</span>
+        <span class="rec-sub" style="font-size:11px">hover a number for the exact formula</span>
+      </div>
+      <div id="recBody" style="font-size:12px">loading…</div>
+    </div>
+    <div class="panel" style="margin-bottom: 0;">
       <h2>Last Run Comparison
         <span style="float:right;font-weight:400;text-transform:none;letter-spacing:0">
           <button class="mini" onclick="expandChart()">⤢ Expand</button></span>
       </h2>
       <div class="chart-tabs">
-        <button class="ctab on" data-m="tps" onclick="setMetric('tps')">TPS</button>
-        <button class="ctab" data-m="tgs" onclick="setMetric('tgs')">TGS</button>
+        <button class="ctab on" data-m="tgs" onclick="setMetric('tgs')" title="Generation speed: how fast the engine writes tokens">GEN</button>
+        <button class="ctab" data-m="tps" onclick="setMetric('tps')" title="Effective throughput: tokens ÷ whole cell time (incl. prompt reading, tool runs, waits)">EFFECTIVE</button>
         <button class="ctab" data-m="pp" onclick="setMetric('pp')">PP</button>
+        <button class="ctab" data-m="energy" onclick="setMetric('energy')" title="Energy per cell in Wh; the legend adds the cost at your Electricity rate">ENERGY</button>
+        <button class="ctab" data-m="jtok" onclick="setMetric('jtok')" title="Joules per output token: energy for the same amount of work, the fair efficiency comparison">J/TOK</button>
         <span class="chart-note" id="chartNote"></span>
       </div>
       <canvas id="chart" height="210"></canvas>
@@ -242,7 +395,11 @@
     <div class="stat"><b id="stTps">--</b> <span>AVG TOK/S</span></div>
     <div class="stat"><b id="stBest">--</b> <span>BEST FRAMEWORK</span></div>
     <div class="stat"><b id="stUsable">--</b> <span>ARTIFACTS</span></div>
+    <div class="stat" title="Energy measured across all finished cells of this run"><b id="stEnergy">--</b> <span>ENERGY</span></div>
+    <div class="stat" title="Energy × the Electricity rate in Settings"><b id="stCost">--</b> <span>COST</span></div>
     <div class="stat"><b id="stWinner">--</b> <span>WINNING COMBO</span></div>
+    <a href="#" id="resultsLink" class="results-link off" onclick="openResultsReport(); return false;"
+       title="Opens when the run has finished: scores by engine and by harness for every task in the run">Results</a>
     <span class="spacer"></span>
     <button class="mini" onclick="exportCsv()">⬇ Export CSV</button>
   </div>
@@ -252,13 +409,13 @@
       <tr>
         <th>#</th><th>Framework</th><th>Model</th><th>Harness</th><th>Task</th>
         <th title="Prompt processing — prefill tok/s (server-side where the framework provides it; client-side for raw)">PP tok/s</th>
-        <th title="Token generation — decode tok/s (server-side where the framework provides it; client-side for raw)">TGS tok/s</th>
-        <th title="Overall throughput — completion tokens / total wall time">TPS</th>
-        <th>Run time (s)</th><th>Iter</th><th>Tokens</th><th title="Reliability QA — deterministic checks on the artifact (delivered, substantial, complete, self-test result, untruncated). Full breakdown in the cell detail.">QA</th><th>Status</th><th>Artifacts</th>
+        <th title="Token generation — how fast the engine writes tokens (server-side where the engine reports it; client-side for raw). This is the speed figure.">Gen tok/s</th>
+        <th title="Effective throughput — completion tokens ÷ the whole cell time, including prompt reading, tool runs and waits. Low for short answers (MMLU, the prefill probe) by design.">Effective tok/s</th>
+        <th>Run time (s)</th><th>Iter</th><th>Tokens</th><th title="Whole-chip energy (CPU + GPU + Neural Engine, measured by powermetrics) while this cell ran, in watt-hours. Includes the Mac's idle draw. In parallel runs one figure is measured per phase and each user's row shows an equal share, marked *.">Energy (Wh)</th><th title="Energy × the Electricity rate in Settings">Cost</th><th title="Reliability QA — deterministic checks on the artifact (delivered, substantial, complete, self-test result, untruncated). Full breakdown in the cell detail.">QA</th><th>Status</th><th>Artifacts</th>
       </tr>
     </thead>
     <tbody id="resultsBody">
-      <tr><td colspan="13" style="color:var(--muted);text-align:center;padding:22px;">No results yet — tick tasks &amp; harnesses and hit Run Benchmark.</td></tr>
+      <tr><td colspan="16" style="color:var(--muted);text-align:center;padding:22px;">No results yet. Pick a model, tick tasks and harnesses, then press Run.</td></tr>
     </tbody>
   </table>
   </div>
@@ -267,9 +424,32 @@
 </div><!-- /page-dash -->
 
 <!-- ===== PREVIOUS RESULTS PAGE ===== -->
+<div id="page-setup" style="display:none">
+  <div class="panel">
+    <h2>1 · This Mac <span class="hint">detected — nothing to fill in</span></h2>
+    <div id="setupMachine" style="font-size:12.5px">Detecting…</div>
+  </div>
+  <div class="panel">
+    <h2>2 · Models for this Mac <span class="hint" id="setupCatalogHint"></span></h2>
+    <div id="setupModels" style="font-size:12.5px">Loading…</div>
+  </div>
+  <div class="panel">
+    <h2>3 · Engines, harnesses and tools <span class="hint">install only what you want to benchmark</span></h2>
+    <div id="setupTools" style="font-size:12.5px">Checking…</div>
+  </div>
+  <div class="panel" id="setupJobsPanel" style="display:none">
+    <h2>Downloads and installs <span class="hint">running in the background</span></h2>
+    <div id="setupJobs" style="font-size:12.5px"></div>
+  </div>
+  <div class="panel">
+    <h2>4 · Use these models and start a first run</h2>
+    <div id="setupApply" style="font-size:12.5px"></div>
+  </div>
+</div>
+
 <div id="page-history" style="display:none">
   <div class="panel">
-    <h2>Previous Results — every saved run (runs/*.json) <span id="histCount" style="font-weight:400;color:var(--muted)"></span></h2>
+    <h2>Run history <span class="hint">every saved run in runs/ <span id="histCount"></span></span></h2>
     <div id="histList"></div>
   </div>
 </div>
@@ -277,8 +457,27 @@
 <!-- ===== BENCHMARK SUMMARY PAGE ===== -->
 <div id="page-compare" style="display:none">
   <div class="panel">
-    <h2>Benchmark Summary</h2>
-    <div id="cmpSummary"></div>
+    <h2>Benchmarks <span class="hint">medians across every saved run — pick a model, a task and a mode to compare engines like for like</span></h2>
+    <div class="bfilters" id="bFilters"></div>
+    <div id="cmpSummary"><p class="empty">Loading…</p></div>
+  </div>
+  <div class="panel" id="curvePanel">
+    <h2>Concurrency curve <span class="hint">how each engine holds up as users are added — from your Parallel users runs and sweeps</span></h2>
+    <div class="curve-ctl">
+      <label>Harness <select id="curveHarness" onchange="loadCurve()"></select></label>
+      <label>Show <select id="curveMetric" onchange="drawCurve()">
+        <option value="per_user_tgs">Speed per user (tok/s)</option>
+        <option value="agg_tok_s">Total throughput (tok/s)</option>
+        <option value="ttft">Time to first token (s)</option>
+        <option value="pass_rate">Pass rate (%)</option>
+        <option value="error_rate">Failed cells (%)</option>
+        <option value="tok_per_w">Efficiency (tok/s per watt)</option>
+      </select></label>
+      <label>Runs <select id="curveSweep" onchange="loadCurve()"><option value="">All parallel runs</option></select></label>
+    </div>
+    <div id="curveLegend" class="curve-legend"></div>
+    <canvas id="curveCanvas" height="300"></canvas>
+    <div id="curveTable"></div>
   </div>
 </div>
 
@@ -312,13 +511,56 @@ async function api(path, opts) {
 }
 
 /* ---- task checklist: tick the tasks, Run Benchmark runs them in order ---- */
-let REASONING = { short: 'low', long: 'low' };
 function tickedTasks() {
   return [...document.querySelectorAll('#taskGrid input:checked')].map(i => i.value);
 }
+function toggleTaskDD(e) {
+  e.stopPropagation();
+  const p = document.getElementById('taskDDPanel');
+  p.style.display = p.style.display === 'none' ? 'block' : 'none';
+}
+function closeTaskDD() {
+  document.getElementById('taskDDPanel').style.display = 'none';
+}
+function refreshTaskDD() {
+  const ticked = tickedTasks();
+  const names = ticked.map(id => id === '__custom__' ? 'Custom prompt'
+    : ((TASKS || []).find(t => t.id === id) || {}).name || id);
+  document.getElementById('taskDDLabel').textContent = !ticked.length ? 'Tasks: none selected'
+    : ticked.length === (TASKS || []).length ? `Tasks: all ${ticked.length}`
+    : ticked.length <= 2 ? `Tasks: ${names.join(', ')}`
+    : `Tasks: ${ticked.length} selected`;
+  try { renderRunCtxNote(); } catch (e) { /* frameworks not loaded yet */ }
+}
+function setAllTasks(v) {
+  document.querySelectorAll('#taskGrid input').forEach(i => {
+    i.checked = v;
+    i.closest('.harness-chip').classList.toggle('on', i.checked);
+  });
+  updatePromptBox(); updateRunBtn(); refreshTaskDD(); saveSettings();
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('.taskDD')) closeTaskDD();
+});
+// "1,2,4,8" -> [1,2,4,8]; null when empty; throws with a readable reason
+function sweepSteps() {
+  const el = document.getElementById('sweepUsers');
+  if (!el || runMode() !== 'parallel') return null;
+  const raw = el.value.replace(/\s/g, '');
+  if (!raw) return null;
+  const xs = [...new Set(raw.split(',').filter(Boolean).map(Number))].sort((a, b) => a - b);
+  if (xs.some(x => !Number.isInteger(x) || x < 1 || x > 64) || xs.length < 2 || xs.length > 8)
+    throw new Error('Sweep users: 2 to 8 whole numbers between 1 and 64, like 1,2,4,8.');
+  return xs;
+}
 function updateRunBtn() {
   const n = tickedTasks().length;
-  $('runBtn').textContent = n ? `▶ Run ${n} task${n > 1 ? 's' : ''}` : '▶ Run Benchmark';
+  let sw = null;
+  try { sw = sweepSteps(); } catch (e) { sw = null; }
+  $('runBtn').textContent = sw ? `▶ Run sweep · ${sw.length} steps`
+    : n ? `▶ Run ${n} task${n > 1 ? 's' : ''}` : '▶ Run Benchmark';
+  const wrap = document.getElementById('sweepWrap');
+  if (wrap) wrap.style.display = runMode() === 'parallel' ? '' : 'none';
 }
 function updatePromptBox() {
   const ticked = tickedTasks();
@@ -334,29 +576,17 @@ function updatePromptBox() {
     box.style.opacity = 0.6;
   }
 }
-function updateReasoningNote() {
-  const ticked = tickedTasks();
-  const t = TASKS.find(x => x.id === ticked.find(id => id !== '__custom__'));
-  if (!t) { $('reasoningNote').textContent = ticked.includes('__custom__')
-    ? 'Custom prompt — your settings, not requirement-scored' : 'Tick at least one task.'; return; }
-  const lvl = REASONING[t && t.long ? 'long' : 'short'] || (t && t.long ? 'medium' : 'low');
-  let note = `Reasoning level: ${lvl} — ${t && t.long ? 'LONG task' : 'standard task'} (framework server starts with this level)`;
-  const FIX = { codereview: 'review-sample.py' };
-  if (FIX[t.id]) note += ` · fixture ${FIX[t.id]} inlined for that task`;
-  $('reasoningNote').textContent = note;
-}
 async function loadTasks() {
   TASKS = await api('/api/tasks');
-  try { REASONING = await api('/api/reasoning'); } catch (e) {}
   const grid = $('taskGrid');
   grid.innerHTML = TASKS.map(t =>
-    `<label class="harness-chip"><input type="checkbox" value="${t.id}" checked> ${esc(t.name)}${t.long ? ' · LONG' : ''}</label>`).join('')
+    `<label class="harness-chip"><input type="checkbox" value="${t.id}" checked> ${esc(t.name)}${t.long ? ' · LONG' : (t.long_time ? ' · long time limit' : '')}</label>`).join('')
     + `<label class="harness-chip"><input type="checkbox" value="__custom__"> ✏️ Custom prompt…</label>`;
   grid.querySelectorAll('input').forEach(i => i.addEventListener('change', () => {
     i.closest('.harness-chip').classList.toggle('on', i.checked);
-    updatePromptBox(); updateReasoningNote(); updateRunBtn(); saveSettings();
+    updatePromptBox(); updateRunBtn(); refreshTaskDD(); saveSettings();
   }));
-  updatePromptBox(); updateReasoningNote(); updateRunBtn();
+  updatePromptBox(); updateRunBtn(); refreshTaskDD();
 }
 
 // template for the Custom prompt task — documents what the model can and
@@ -390,7 +620,14 @@ async function loadFrameworks() {
   const all = await api('/api/frameworks');
   FRAMEWORKS = all;
   Object.keys(all).forEach((fw, i) => { FW_COLORS[fw] = FW_PALETTE[i % FW_PALETTE.length]; });
-  $('fwSubtitle').textContent = Object.values(all).map(f => f.name).join(' · ');
+  $('fwSubtitle').textContent = Object.values(all).map(f => f.name).join(', ');
+  const mt = Math.max(0, ...Object.values(all).map(f => f.max_tokens || 0));
+  const ctxs = [...new Set(Object.values(all).map(f => f.ctx_tokens).filter(Boolean))];
+  if ($('maxTokLine')) $('maxTokLine').textContent =
+    (mt ? `Output cap ${Math.round(mt / 1024)}K tokens per cell` : '') +
+    (ctxs.length ? ` · context ${ctxs.map(c => Math.round(c / 1024) + 'K').join('/')}` : '') +
+    ' (from the model set). The Context per user choice next to Run overrides it for a run.';
+  api('/api/health').then(h => { if (h.version && $('verTag')) $('verTag').textContent = 'v' + h.version; }).catch(() => {});
 
   // top strip cards
   $('fwCards').innerHTML = Object.entries(all).map(([fw, f]) => `
@@ -435,80 +672,494 @@ async function loadHarnesses() {
 }
 
 
-
 /* ---- cell detail modal (why did this cell fail?) ---- */
 function showCellDetail(i) { showRowDetail(results[i]); }
 
 // Any row object (live result, history row, campaign cell) gets the same
 // per-cell detail treatment: specific error, missing features, QA notes.
+function statsDetail(r) {
+  // percentiles for this cell's repeat group (present when repeats >= 2)
+  const key = r.framework + '/' + r.harness + '/' + r.task_id;
+  const st = (LAST_RUN_STATS || {})[key];
+  if (!st) return '';
+  const cell = (name, o) => o ? `<div style="margin-top:4px"><b>${name}:</b> p50 ${o.p50 ?? '–'} · p90 ${o.p90 ?? '–'} · p99 ${o.p99 ?? '–'}</div>` : '';
+  return `<div style="margin-top:10px;padding:8px;border:1px solid var(--border);border-radius:8px">` +
+    `<b>Repeat statistics</b> <span style="color:var(--muted);font-size:11px">n=${st.n} cells</span>` +
+    cell('latency (s)', st.latency_s) + cell('tok/s', st.tps) +
+    (st.mean_tps != null ? `<div style="color:var(--muted);font-size:11px">mean ${st.mean_tps} tok/s</div>` : '') +
+    `</div>`;
+}
+
+function benchDetail(b) {
+  if (!b) return '';
+  const rows = (b.problems || []).map(p =>
+    `<tr><td>${esc(p.id)}</td>` +
+    `<td style="color:${p.pass ? 'var(--green)' : 'var(--red)'};font-weight:700">${p.pass ? '✓ pass' : '✗ fail'}</td>` +
+    `<td style="color:var(--muted)">${esc(p.detail || '')}</td>` +
+    (p.expected != null ? `<td><span style="color:var(--green)">${esc(String(p.expected))}</span><br><span style="color:var(--red)">${esc(String(p.got ?? '—'))}</span></td>` : '<td></td>') +
+    '</tr>').join('');
+  return `<div style="margin-top:10px;padding:8px;border:1px solid var(--border);border-radius:8px">` +
+    `<b>Benchmark score: <span style="color:${b.score >= 80 ? 'var(--green)' : b.score >= 50 ? 'var(--amber)' : 'var(--red)'}">${b.score}%</span></b>` +
+    ` <span style="color:var(--muted);font-size:11px">${b.passed}/${b.total} problems</span>` +
+    (rows ? `<table class="rec-table" style="margin-top:6px"><tr><th>Problem</th><th>Result</th><th>Detail</th><th>Expected / got</th></tr>${rows}</table>` : '') +
+    `</div>`;
+}
+
+// Plain-language reason for a failed (or failed-grading) cell: what went
+// wrong, the exact message, and what to try. Shared by the popup and the
+// status tooltip so both say the same thing.
+function failureReason(r) {
+  if (!r) return null;
+  const err = String(r.error || '');
+  const e = err.toLowerCase();
+  const fw = (FRAMEWORKS || {})[r.framework] || {};
+  const ctx = fw.ctx_tokens;
+  const ctxNote = ctx ? ` The engine is running with a ${Number(ctx).toLocaleString()}-token context window.` : '';
+  let reason = null, fix = null;
+  if (r.output_cap_hit && r.status !== 'error') {
+    reason = 'The model spent its whole output allowance thinking before it finished writing, so later answers are missing.';
+    fix = 'This is the model at this thinking level. Try the Low thinking level to compare.';
+  } else if (r.ctx_full && r.status !== 'error') {
+    reason = 'The reply ran out of context window and was cut off, so later answers are missing.' + ctxNote;
+    fix = 'Choose a larger Context per user next to Run. HumanEval needs about 128K to answer all 164 problems in one reply.';
+  } else if (r.status === 'error' || err) {
+    if (/empty response/.test(e) && r.latency >= 890 && r.latency <= 1200) {
+      reason = 'The engine stopped streaming and closed the request after its stall deadline (about 15 minutes). This usually means it was overloaded by too many parallel users.';
+      fix = 'Run fewer parallel users on this engine. The Parallel users panel shows how many fit.';
+    } else if (/stream ended before an answer|context|exceed|too long|maximum.*length|400/.test(e)) {
+      reason = 'The model ran out of room before it could answer. The prompt plus the reply did not fit the context window, or the server cut the request short.' + ctxNote;
+      fix = 'Use a larger context window (ctx_tokens in the model set), or a lower reasoning level for this task.';
+    } else if (/empty response/.test(e)) {
+      reason = 'The engine returned no text at all. This usually means it rejected the request (often a prompt too long for its context window) or the stream closed early.' + ctxNote;
+      fix = "Check the engine's server log in logs/ for this time, and compare the task's prompt size with the context window.";
+    } else if (/stuck in a loop/.test(e) || r.looped) {
+      reason = 'The agent repeated the same tool call over and over, so benchtest stopped it instead of letting it run to the time limit.';
+      fix = 'This is the model getting stuck, not the engine failing. A lower reasoning level or a different harness often avoids it.';
+    } else if (/timeout|timed out|stalled/.test(e)) {
+      reason = 'The cell hit its time limit before finishing.';
+      fix = 'Long tasks under many parallel users can run past the cap. Try fewer users, or raise the harness timeout.';
+    } else if (/exited|crash|traceback|not found/.test(e)) {
+      reason = 'The harness program stopped with an error before delivering a result.';
+      fix = 'The message below is what the harness reported. If it mentions a request or provider error, the engine refused a call.';
+    } else if (/memory|oom|metal|insufficient/.test(e)) {
+      reason = 'The engine ran out of memory.';
+      fix = 'Run fewer parallel users, or a smaller model or context window.';
+    } else if (/stopp/.test(e)) {
+      reason = 'The run was stopped while this cell was in progress.';
+    } else {
+      reason = 'The cell errored before producing a result.';
+    }
+  } else if (r.status === 'done' && r.bench && r.bench.total && r.bench.passed < r.bench.total) {
+    const bad = (r.bench.problems || []).filter(p => !p.pass);
+    reason = r.bench.passed === 0
+      ? 'The cell finished, but none of its answers passed grading.'
+      : `The cell finished; ${r.bench.passed} of ${r.bench.total} answers passed grading.`;
+    if (bad.length && bad.every(p => (p.got ?? '') === '(no answer)'))
+      fix = 'No answers could be read from the output. The model may have answered in a format the grader does not recognise. Open the artifact to check.';
+  } else if (r.timed_out) {
+    reason = 'The cell hit its time limit before finishing; what it had written by then was graded.';
+  } else if (r.truncated) {
+    reason = 'The reply hit the max_tokens cap and was cut off mid-generation.';
+  }
+  if (!reason) return null;
+  return { reason, fix, message: err || r.qa_notes || '' };
+}
+
+function failureTip(r) {
+  const f = failureReason(r);
+  return f ? f.reason + (f.message ? '\n\n' + f.message : '') : 'Click for detail';
+}
+
 function showRowDetail(r) {
   if (!r) return;
   const row = (k, v) => v ? `<div><b>${k}:</b> ${esc(String(v))}</div>` : '';
-  const why = [];
-  if (r.status === 'error') why.push('The cell errored before producing a result.');
-  if (r.error) why.push('Error: ' + r.error);
-  if (r.truncated) why.push('The reply hit the max_tokens cap and was cut off mid-generation.');
-  if (!why.length && r.status === 'done') why.push('The cell completed — open the artifact to judge the result.');
+  const f = failureReason(r);
+  const failed = r.status === 'error' || (r.bench && r.bench.total && r.bench.passed < r.bench.total);
+  const box = f ? `<div style="margin-top:10px;padding:10px 12px;border:1px solid ${failed ? 'var(--red)' : 'var(--border)'};border-radius:8px;background:rgba(239,68,68,.06)">
+      <div><b>${failed ? 'Why it failed' : 'Note'}:</b> ${esc(f.reason)}</div>
+      ${f.message ? `<div style="margin-top:6px"><b>${r.error ? 'Error message' : 'Grading notes'}:</b><pre style="margin:4px 0 0;white-space:pre-wrap;word-break:break-word;font-size:11.5px;background:var(--bg);padding:8px;border-radius:6px;max-height:220px;overflow:auto">${esc(f.message)}</pre></div>` : ''}
+      ${f.fix ? `<div style="margin-top:6px"><b>What to try:</b> ${esc(f.fix)}</div>` : ''}
+    </div>` : (r.status === 'done' ? '<div style="margin-top:8px;color:var(--muted)">The cell completed. Open the artifact to judge the result.</div>' : '');
   openModal(`Cell detail — ${r.framework || '?'} / ${r.harness || '?'}`,
     `<div style="font-size:12.5px;line-height:1.9">
       ${row('Task', r.task)}${row('Model', r.model)}${row('Status', r.status)}
-      ${row('Tokens', r.tokens)}${row('Run time', r.latency != null ? r.latency + 's' : null)}
-      ${why.length ? `<div style="margin-top:8px"><b>Why this result:</b><ul style="margin:4px 0 0 18px;padding:0">${why.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
+      ${row('Users', r.user ? 'user ' + r.user : null)}
+      ${row('Tokens', r.tokens)}${row('Prompt tokens', r.prompt_tokens)}
+      ${r.answer_from_reasoning_block_chars ? row('Answer source', `the reply stopped inside an unfinished code block (finish: ${esc(r.finish_reason || '?')}); the complete code from the model's reasoning was graded (${r.answer_from_reasoning_block_chars.toLocaleString()} chars)`) : ''}
+      ${r.answer_from_reasoning_chars ? row('Answer source', `the engine sent ${r.answer_from_reasoning_chars.toLocaleString()} chars of the answer on its reasoning channel; kept as answer text`) : ''}
+      ${r.reasoning_url ? `<div><a href="${esc(r.reasoning_url)}" target="_blank" rel="noopener">Open the model's reasoning</a></div>` : ''}
+      ${row('Run time', r.latency != null ? r.latency + 's' : null)}
+      ${r.energy ? row('Energy', `${r.energy.mean_w} W average · ${r.energy.j_per_tok ?? '–'} J per token · ${r.energy.tok_per_w ?? '–'} tok/s per W`
+        + (r.energy.scope === 'phase' ? ` (whole phase: ${(r.energy.joules / 3600).toFixed(2)} Wh, shared equally by ${phaseUsers(r)} users — this row shows 1/${phaseUsers(r)})` : '')) : ''}
+      ${box}
+      ${statsDetail(r)}
+      ${benchDetail(r.bench)}
       ${r.output_url ? `<div style="margin-top:8px"><a href="${esc(r.output_url)}" target="_blank" rel="noopener">Open the artifact</a></div>` : ''}
+      ${r.framework && r.harness && r.task_id ? `<div style="margin-top:10px;display:flex;gap:8px">
+        <button class="mini" onclick="showCellHistory()" title="Every saved run of this engine, harness and task">History</button>
+        <button class="mini" onclick="explainCell()" ${state.running ? 'disabled' : ''}
+          title="${state.running ? 'Available once the run has finished' : 'A local model compares this run with its history'}">Explain</button>
+      </div>` : ''}
     </div>`);
+  _detailRow = r;
 }
 
-/* ---- comparison tab ---- */
-async function renderComparison() {
-  const runs = await api('/api/runs_history');   // refetch every visit
-  const box = document.getElementById('cmpSummary');
-  const cells = [];
-  for (const r of runs) {
-    for (const c of (r.rows || [])) {
-      if (c.status === 'done' && c.tps != null && FRAMEWORKS[c.framework])
-        cells.push(c);
-    }
+/* ---- cell history and Explain ----
+   History lists every saved run of one engine + harness + task: like-for-
+   like runs (same model, reasoning, temperature, users, methodology, time
+   limit) and variations (any of those different, named). Explain asks a
+   local model to read that history; it is only offered after a run. */
+let _detailRow = null;
+let _histShowAll = false;
+
+function _histQuery(r) {
+  const q = new URLSearchParams({ fw: r.framework, harness: r.harness, task: r.task_id });
+  if (r._file) q.set('file', r._file);
+  if (r.user != null) q.set('user', r.user);
+  return q.toString();
+}
+
+function _histWhen(ts) {
+  if (!ts) return '–';
+  const d = new Date(ts * 1000);
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' +
+    d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+}
+
+function _histFlags(x) {
+  const f = [];
+  if (x.contaminated) f.push('⚑ excluded: reached answers');
+  if (x.status === 'error') f.push('error: ' + String(x.error || '').slice(0, 60));
+  if (x.timed_out) f.push('hit the time limit');
+  else if (x.truncated) f.push('cut off');
+  if (x.attempts && x.attempts.length) f.push('⚐ blocked attempt');
+  return f.join(' · ');
+}
+
+const _hnum = (v, d = 1) => v == null ? '–' : (Math.abs(v) >= 100 ? Math.round(v) : (+v).toFixed(d));
+
+async function showCellHistory(showAll) {
+  const r = _detailRow;
+  if (!r) return;
+  if (showAll !== undefined) _histShowAll = showAll;
+  let h;
+  try { h = await (await fetch('/api/cell_history?' + _histQuery(r))).json(); }
+  catch (e) { h = { ok: false, error: String(e) }; }
+  const back = `<a class="cell-link" onclick="showRowDetail(_detailRow)">← Back to the cell</a>`;
+  const title = `History — ${fwName(r.framework)} / ${r.harness} / ${r.task || r.task_id}`;
+  if (!h.ok) { openModal(title, `${back}<p style="color:var(--muted)">${esc(h.error || 'No history yet.')}</p>`); return; }
+  // a live cell from the run in progress is not saved yet: show it on top
+  const live = !r._file && state.running && r.status ? r : null;
+  const ref = h.reference;
+  const rowHtml = (x, label, strong) => `<tr style="${strong ? 'background:rgba(56,139,253,.10)' : ''}">
+      <td>${label || _histWhen(x.ts)}</td>
+      <td style="font-weight:700">${x.score ?? x.qa_score ?? '–'}</td>
+      <td>${_hnum(x.tps)}</td><td>${_hnum(x.tgs)}</td>
+      <td>${_hnum(x.j_per_tok, 2)}</td><td>${x.latency == null ? '–' : Math.round(x.latency) + 's'}</td>
+      <td style="color:var(--muted)">${esc(_histFlags(x))}</td></tr>`;
+  const head = '<tr><th>Run</th><th>Score</th><th>tok/s</th><th>Decode</th><th>J/token</th><th>Run time</th><th>Notes</th></tr>';
+  const sc = h.stats.score;
+  const spread = sc ? `Median score ${_hnum(sc.median, 0)} over ${sc.n} clean run${sc.n > 1 ? 's' : ''} (range ${_hnum(sc.min, 0)}–${_hnum(sc.max, 0)}).` : '';
+  const sig = ref.sig || {};
+  const sigTxt = [sig.model, 'reasoning ' + (sig.reasoning_level || '?'), 'temperature ' + (sig.temperature ?? '?'),
+    (sig.users > 1 ? sig.users + ' parallel users' : 'one user'), 'time limit ' + (sig.time_limit_s ? Math.round(sig.time_limit_s / 60) + ' min' : '?'),
+    'methodology v' + (sig.methodology ?? 0)].join(' · ');
+  const like = `<div style="margin-top:10px"><b>Same settings</b>
+      <div style="color:var(--muted);font-size:11px;margin:2px 0 6px">${esc(sigTxt)}</div>
+      <table class="rec-table">${head}
+        ${live ? rowHtml(live, 'This run (in progress)', true) : ''}
+        ${rowHtml(ref, (live ? '' : 'This run · ') + _histWhen(ref.ts), !live)}
+        ${h.like_for_like.map(x => rowHtml(x)).join('')}
+      </table>
+      ${h.like_for_like.length ? '' : '<div style="color:var(--muted);margin-top:4px">No earlier run with the same settings yet.</div>'}
+      <div style="margin-top:6px">${esc(h.verdict ? 'This run is ' + h.verdict + '. ' : '')}${esc(spread)}</div>
+    </div>`;
+  const vars = h.variations;
+  const shown = _histShowAll ? vars : vars.slice(0, 10);
+  const vrow = x => {
+    const what = Object.entries(x.differs_detail || {}).map(([k, [was, now]]) =>
+      `${k}: ${k === 'Time limit' ? (was ? Math.round(was / 60) + ' min' : '?') : was ?? '?'}`).join(' · ');
+    const dS = x.score_delta, dT = x.tps_delta_pct;
+    const col = v => v == null ? 'inherit' : v > 0 ? 'var(--green)' : v < 0 ? 'var(--red)' : 'inherit';
+    return `<tr><td>${_histWhen(x.ts)}</td><td>${esc(what)}</td>
+      <td style="font-weight:700">${x.score ?? '–'} <span style="color:${col(dS)};font-weight:400">${dS == null ? '' : '(' + (dS > 0 ? '+' : '') + dS + ')'}</span></td>
+      <td>${_hnum(x.tps)} <span style="color:${col(dT)}">${dT == null ? '' : '(' + (dT > 0 ? '+' : '') + dT + '%)'}</span></td>
+      <td style="color:var(--muted)">${esc(_histFlags(x))}</td></tr>`;
+  };
+  const varHtml = vars.length ? `<div style="margin-top:14px"><b>Other settings</b>
+      <div style="color:var(--muted);font-size:11px;margin:2px 0 6px">Same engine, harness and task with something different. "What was different" shows that run's value; the change is compared with this run.</div>
+      <table class="rec-table"><tr><th>Run</th><th>What was different</th><th>Score</th><th>tok/s</th><th>Notes</th></tr>
+        ${shown.map(vrow).join('')}</table>
+      ${vars.length > 10 ? `<a class="cell-link" onclick="showCellHistory(${!_histShowAll})">${_histShowAll ? 'Show fewer' : 'Show all ' + vars.length}</a>` : ''}
+    </div>` : '';
+  const refOld = (sig.methodology ?? 0) !== h.methodology_now;
+  const varOld = vars.some(x => (x.differs || []).includes('Methodology'));
+  openModal(title, `<div style="font-size:12.5px;line-height:1.7">${back}${like}${varHtml}
+      ${refOld ? `<div style="color:var(--muted);font-size:11px;margin-top:8px">This run was saved under methodology version ${sig.methodology ?? 0}; the current version is ${h.methodology_now}. Fixes since then (grading, same-settings rules, isolation) can change the numbers, so newer runs will be listed under Other settings.</div>`
+        : varOld ? '<div style="color:var(--muted);font-size:11px;margin-top:8px">Runs from an older methodology version are listed under Other settings: a fix since then (grading, same-settings rules, isolation) can change their numbers.</div>' : ''}
+      <div style="margin-top:12px"><button class="mini" onclick="explainCell()" ${state.running ? 'disabled' : ''}
+        title="${state.running ? 'Available once the run has finished' : ''}">Explain</button>
+        ${state.running ? '<span style="color:var(--muted);font-size:11px;margin-left:6px">Explain is available once the run has finished.</span>' : ''}</div>
+      <div id="explainBox" style="margin-top:10px"></div></div>`);
+}
+
+async function _explainEnsureBox() {
+  if (!$('explainBox')) await showCellHistory();
+  return $('explainBox');
+}
+
+async function explainCell() {
+  const r = _detailRow;
+  if (!r) return;
+  const box = await _explainEnsureBox();
+  const st = await (await fetch('/api/explain/status')).json();
+  if (st.run_active) { box.innerHTML = '<div style="color:var(--muted)">Explain is available once the run has finished.</div>'; return; }
+  if (st.ready) return _explainRun(box);
+  if (st.starting) return _explainWait(box);
+  const opts = st.engines.map(e => `<option value="${esc(e.id)}" ${e.id === (st.fw || st.default) ? 'selected' : ''}>${esc(e.name)} — ${esc(e.model)}${e.model_gb ? ' (about ' + Math.round(e.model_gb) + ' GB)' : ''}</option>`).join('');
+  box.innerHTML = `<div style="padding:10px 12px;border:1px solid var(--border);border-radius:8px">
+      <div><b>Start a model for Explain?</b></div>
+      <div style="margin:6px 0;color:var(--muted)">Explain asks a local model to compare this run with its history. It reads only the saved run data and stays on this Mac. Starting it stops the other engines so the model fits in memory.</div>
+      <select id="explainEngine">${opts}</select>
+      <div style="margin-top:8px;display:flex;gap:8px">
+        <button class="mini" onclick="_explainStart()">Start and explain</button>
+        <button class="mini" onclick="$('explainBox').innerHTML=''">Cancel</button>
+      </div></div>`;
+}
+
+async function _explainStart() {
+  const box = $('explainBox');
+  const fw = $('explainEngine').value;
+  const res = await api('/api/explain/start', { fw });
+  if (!res.ok) { box.innerHTML = `<div style="color:var(--red)">${esc(res.error)}</div>`; return; }
+  _explainWait(box);
+}
+
+async function _explainWait(box) {
+  for (let i = 0; i < 200; i++) {
+    const st = await (await fetch('/api/explain/status')).json();
+    if (st.error) { box.innerHTML = `<div style="color:var(--red)">${esc(st.error)}</div>`; return; }
+    if (st.ready) return _explainRun(box);
+    box.innerHTML = `<div style="color:var(--muted)">Starting ${esc(st.name || 'the engine')}… loading a large model can take a few minutes.</div>`;
+    await new Promise(res => setTimeout(res, 3000));
   }
-  if (!cells.length) {
-    box.innerHTML = '<p style="color:var(--muted)">No completed runs yet — the summary fills in as the campaign produces cells.</p>';
+  box.innerHTML = '<div style="color:var(--red)">The engine did not become ready. Check its log in logs/.</div>';
+}
+
+async function _explainRun(box) {
+  const r = _detailRow;
+  box.innerHTML = '<div style="color:var(--muted)">Reading the history…</div>';
+  const res = await api('/api/explain', { fw: r.framework, harness: r.harness, task: r.task_id,
+    file: r._file || null, user: r.user ?? null });
+  if (!res.ok) {
+    box.innerHTML = `<div style="color:var(--red)">${esc(res.error)}</div>` +
+      (res.need_engine ? '<div style="margin-top:6px"><button class="mini" onclick="explainCell()">Start an engine</button></div>' : '');
     return;
   }
-  cells.sort((a, b) => b.tps - a.tps);
-  // a fair speed table compares like with like: all rows share the model of
-  // the fastest cell overall
-  const cohort = cells[0].model || '(unknown model)';
-  const top = cells.filter(c => c.model === cohort).slice(0, 5);
-  const val = (v, d = 1) => v == null ? '–' : Number(v).toFixed(d);
-  const row = (c, rank, badge) =>
-    `<tr${rank <= 3 ? ' style="background:var(--panel2)"' : ''}>
-      <td>${badge || rank}</td>
-      <td style="color:var(--accent);font-weight:700">${esc((c.framework || '').toUpperCase())}</td>
-      <td>${esc(c.harness)}</td><td>${esc(c.task)}</td>
-      <td style="color:var(--green);font-weight:700">${c.tps.toFixed(1)}</td>
-      <td>${val(c.server_tgs ?? c.tgs)}</td>
-      <td>${val(c.server_pp ?? c.pp)}</td>
-      <td>${c.latency == null ? '–' : c.latency.toFixed(1)}</td>
-      <td>${c.iterations ?? '–'}</td>
-    </tr>`;
-  const medals = ['🥇 1', '🥈 2', '🥉 3'];
-  box.innerHTML = `
-    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
-      ${top.slice(0, 3).map((c, i) => `
-        <div style="flex:1;min-width:220px;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--panel2)">
-          <div style="font-size:20px">${medals[i]} — ${esc((c.framework || '').toUpperCase())}</div>
-          <div style="font-size:12px;color:var(--muted)">${esc(c.harness)} · ${esc(c.task)}</div>
-          <div style="font-size:26px;font-weight:800;color:var(--green)">${c.tps.toFixed(1)} <span style="font-size:12px;font-weight:400">tok/s overall</span></div>
-        </div>`).join('')}
-    </div>
-    <h3 style="margin:6px 0 6px">Top ${top.length} runs — model cohort: <span style="font-family:var(--mono)">${esc(cohort)}</span></h3>
-    <div style="overflow-x:auto">
-    <table><thead><tr><th>#</th><th>Framework</th><th>Harness</th><th>Task</th>
-      <th>TPS tok/s</th><th>TGS tok/s</th><th>PP tok/s</th><th>Run time (s)</th><th>Iterations</th></tr></thead>
-    <tbody>${top.map((c, i) => row(c, i + 1, medals[i])).join('')}</tbody></table></div>
-    <p style="font-size:11px;color:var(--muted);margin-top:8px">
-      Ranked by overall TPS; all rows share the same model for a fair comparison.
-      TGS/PP prefer server-measured values when captured. Iterations = model calls
-      the harness needed.</p>`;
+  box.innerHTML = `<div style="padding:10px 12px;border:1px solid var(--border);border-radius:8px">
+      <div style="color:var(--muted);font-size:11px;margin-bottom:6px">Written by ${esc(res.engine)} (${esc(res.model)}) from the saved run data only. Each cell runs once per run, so the causes it gives are likely, not proven.</div>
+      <div style="white-space:pre-wrap">${esc(res.text)}</div></div>`;
+}
+
+/* ---- Benchmarks tab: like-for-like comparison across all saved runs ----
+   Every number is a MEDIAN over the cells matching the filters. Parallel
+   cells only compare with parallel cells of the same user count: their
+   per-user rates are a different measurement from a serial run. */
+let SUM = null;
+const BF = { family: '', task: '*', harness: '*', mode: '', engine: '', metric: 'tgs' };
+const BMETRICS = [
+  { k: 'tgs', label: 'Generation', unit: 'tok/s', hi: true, tip: 'how fast the engine writes tokens (server-measured when available)' },
+  { k: 'tps', label: 'Effective', unit: 'tok/s', hi: true, tip: 'tokens ÷ whole cell time, incl. prompt reading, tool runs and waits' },
+  { k: 'pp', label: 'Prefill', unit: 'tok/s', hi: true, tip: 'prompt processing rate' },
+  { k: 'ttft', label: 'First token', unit: 's', hi: false, tip: 'time to first token (raw harness)' },
+  { k: 'latency', label: 'Run time', unit: 's', hi: false, tip: 'wall time per cell' },
+  { k: 'qa', label: 'QA', unit: '', hi: true, tip: 'reliability QA score 0-100 (artifact delivered, complete, untruncated)' },
+  { k: 'bench', label: 'Score', unit: '%', hi: true, tip: 'graded benchmark score (HumanEval, MMLU, RULER, BFCL, Exercism, termfix)' },
+];
+const med = xs => {
+  const v = xs.filter(x => x != null && !Number.isNaN(x)).sort((a, b) => a - b);
+  if (!v.length) return null;
+  const m = v.length >> 1;
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+};
+const fmt = (v, k) => v == null ? '–' : (k === 'qa' || k === 'bench') ? Math.round(v)
+  : (k === 'ttft' || (k === 'latency' && v < 10)) ? v.toFixed(2) : v >= 100 ? Math.round(v) : v.toFixed(1);
+const fwName = fw => (SUM && SUM.frameworks[fw]) || (FRAMEWORKS[fw] || {}).name || fw;
+const modeLabel = u => +u === 1 ? 'Serial — one request at a time' : `Parallel — ${u} users`;
+
+function bCells(extra = {}) {
+  const f = Object.assign({}, BF, extra);
+  return SUM.cells.filter(c =>
+    (!f.family || c.family === f.family) &&
+    (f.task === '*' || c.task_id === f.task) &&
+    (f.harness === '*' || c.harness === f.harness) &&
+    (!f.mode || String(c.users) === String(f.mode)) &&
+    (!f.engine || c.fw === f.engine));
+}
+
+function bStats(cells) {
+  const done = cells.filter(c => c.status === 'done');
+  const o = { n: cells.length, done: done.length,
+              pass: cells.length ? done.length / cells.length * 100 : null };
+  for (const m of BMETRICS) o[m.k] = med(done.map(c => c[m.k]));
+  return o;
+}
+
+function bOpts(values, cur, labelOf, allLabel) {
+  return (allLabel ? `<option value="*"${cur === '*' ? ' selected' : ''}>${esc(allLabel)}</option>` : '') +
+    values.map(v => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(labelOf ? labelOf(v) : v)}</option>`).join('');
+}
+
+function renderBFilters() {
+  const cells = SUM.cells;
+  const fams = [...new Set(cells.map(c => c.family))]
+    .sort((a, b) => cells.filter(c => c.family === b).length - cells.filter(c => c.family === a).length);
+  if (!BF.family || !fams.includes(BF.family)) BF.family = fams[0] || '';
+  const inFam = cells.filter(c => c.family === BF.family);
+  const modes = [...new Set(inFam.map(c => c.users))].sort((a, b) => a - b);
+  if (!modes.map(String).includes(String(BF.mode))) BF.mode = String(modes[0] ?? 1);
+  const inMode = inFam.filter(c => String(c.users) === String(BF.mode));
+  const tasks = [...new Set(inMode.map(c => c.task_id))].filter(Boolean);
+  if (BF.task !== '*' && !tasks.includes(BF.task)) BF.task = '*';
+  const harn = [...new Set(inMode.map(c => c.harness))].filter(Boolean);
+  if (BF.harness !== '*' && !harn.includes(BF.harness)) BF.harness = '*';
+  const engines = [...new Set(cells.map(c => c.fw))];
+  if (!BF.engine || !engines.includes(BF.engine)) BF.engine = engines[0] || '';
+  const taskName = id => (SUM.tasks[id] || id);
+  $('bFilters').innerHTML =
+    `<div><label for="bfFam">Model</label><select id="bfFam" onchange="BF.family=this.value;renderComparison(true)">${bOpts(fams, BF.family, f => SUM.families[f] || f)}</select></div>` +
+    `<div><label for="bfMode">Mode</label><select id="bfMode" onchange="BF.mode=this.value;renderComparison(true)">${bOpts(modes, BF.mode, modeLabel)}</select></div>` +
+    `<div><label for="bfTask">Task</label><select id="bfTask" onchange="BF.task=this.value;renderComparison(true)">${bOpts(tasks, BF.task, taskName, 'All tasks')}</select></div>` +
+    `<div><label for="bfHarn">Harness</label><select id="bfHarn" onchange="BF.harness=this.value;renderComparison(true)">${bOpts(harn, BF.harness, null, 'All harnesses')}</select></div>` +
+    `<div style="margin-left:auto;color:var(--muted);font-size:11.5px">${SUM.cells.length} cells from ${SUM.runs} runs · <button class="mini" onclick="exportSummaryCsv()">Export CSV</button></div>`;
+}
+
+function barCell(v, k, best, hi) {
+  if (v == null) return '<td class="n">–</td>';
+  const ratio = best ? (hi ? v / best : best / v) : 0;
+  const isBest = v === best;
+  const gap = best ? Math.abs(Math.round((v / best - 1) * 100)) : 0;
+  const d = isBest || !best ? '' : gap < 1 ? '<span class="delta">≈</span>'
+    : `<span class="delta">${hi ? '−' : '+'}${gap}%</span>`;
+  return `<td class="n"><span class="bar${isBest ? ' best' : ''}"><i style="width:${Math.max(4, Math.min(100, ratio * 100)).toFixed(0)}%"></i><b>${fmt(v, k)}</b></span>${d}</td>`;
+}
+
+function statsTable(rows, firstHead, firstCell) {
+  // rows: [{key, label, sub, stats}]
+  if (!rows.length) return '<p class="empty">No cells match these filters.</p>';
+  const best = {};
+  for (const m of BMETRICS) {
+    const vals = rows.map(r => r.stats[m.k]).filter(v => v != null);
+    best[m.k] = vals.length ? (m.hi ? Math.max(...vals) : Math.min(...vals)) : null;
+  }
+  const head = `<tr><th>${firstHead}</th><th class="n" title="completed / total cells">Cells</th><th class="n" title="share of cells that completed">Completed</th>` +
+    BMETRICS.map(m => `<th class="n" title="${esc(m.tip)}">${m.label}${m.unit ? ' <span class="hint">' + m.unit + '</span>' : ''}</th>`).join('') + '</tr>';
+  const body = rows.map(r => `<tr><td>${firstCell(r)}</td>` +
+    `<td class="n">${r.stats.done}/${r.stats.n}</td>` +
+    `<td class="n" style="color:${r.stats.pass >= 90 ? 'var(--green)' : r.stats.pass >= 60 ? 'var(--amber)' : 'var(--red)'}">${r.stats.pass == null ? '–' : Math.round(r.stats.pass) + '%'}</td>` +
+    BMETRICS.map(m => barCell(r.stats[m.k], m.k, best[m.k], m.hi)).join('') + '</tr>').join('');
+  return `<div style="overflow-x:auto"><table class="btable"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
+}
+
+function renderComparison(skipFetch) {
+  const go = () => {
+    const box = $('cmpSummary');
+    if (!SUM || !SUM.cells.length) {
+      $('bFilters').innerHTML = '';
+      box.innerHTML = '<p class="empty">No saved runs yet. Results appear here after your first run finishes.</p>';
+      return;
+    }
+    renderBFilters();
+    const famName = SUM.families[BF.family] || BF.family;
+    // 1) engines head-to-head on the chosen model
+    let cells = bCells({ engine: '' });
+    // "All tasks" must not reward an engine for the tasks it happened to
+    // run: compare on the tasks EVERY engine in view has cells for
+    let common = null, note = '';
+    if (BF.task === '*') {
+      const per = {};
+      cells.forEach(c => (per[c.fw] = per[c.fw] || new Set()).add(c.task_id));
+      const sets = Object.values(per);
+      common = sets.length ? [...sets[0]].filter(t => sets.every(st => st.has(t))) : [];
+      const all = new Set(cells.map(c => c.task_id));
+      if (common.length && common.length < all.size) {
+        cells = cells.filter(c => common.includes(c.task_id));
+        note = ` Compared on the ${common.length} task(s) every engine ran: ${common.map(t => esc(SUM.tasks[t] || t)).join(', ')}.`;
+      } else if (!common.length && sets.length > 1) {
+        note = ' <b style="color:var(--amber)">These engines share no task in this view — pick one task for a fair comparison.</b>';
+      }
+    }
+    const byFw = {};
+    cells.forEach(c => (byFw[c.fw] = byFw[c.fw] || []).push(c));
+    const engRows = Object.entries(byFw).map(([fw, cs]) => ({
+      fw, builds: [...new Set(cs.map(c => c.model))], stats: bStats(cs) }))
+      .sort((a, b) => (b.stats.tps ?? -1) - (a.stats.tps ?? -1));
+    let h = `<div class="sec">Engines on ${esc(famName)}</div>` +
+      `<p>Same model family, each engine running its own build (shown under the engine). Green marks the best value per column; the small figure is the gap to it.${note}</p>` +
+      statsTable(engRows, 'Engine', r =>
+        `<b style="color:${FW_COLORS[r.fw] || 'var(--accent)'}">${esc(fwName(r.fw))}</b><div class="rec-sub mono">${r.builds.map(b => esc(b.split('/').pop())).join('<br>')}</div>`);
+    // 2) engine x task matrix for one metric
+    const metric = BMETRICS.find(m => m.k === BF.metric) || BMETRICS[0];
+    const tcells = bCells({ engine: '', task: '*' });
+    const tasks = [...new Set(tcells.map(c => c.task_id))].filter(Boolean);
+    const fws = [...new Set(tcells.map(c => c.fw))];
+    if (tasks.length && fws.length) {
+      const val = (fw, t) => med(tcells.filter(c => c.fw === fw && c.task_id === t && c.status === 'done').map(c => c[metric.k]));
+      const colBest = {};
+      tasks.forEach(t => {
+        const vs = fws.map(fw => val(fw, t)).filter(v => v != null);
+        colBest[t] = vs.length ? (metric.hi ? Math.max(...vs) : Math.min(...vs)) : null;
+      });
+      h += `<div class="sec">Engine × task</div><p>${esc(metric.label)} per task for ${esc(famName)}, ${esc(modeLabel(BF.mode).toLowerCase())}. Brighter = closer to the best engine on that task.</p>` +
+        `<div style="margin-bottom:8px">${BMETRICS.map(m => `<button class="ctab${m.k === metric.k ? ' on' : ''}" onclick="BF.metric='${m.k}';renderComparison(true)">${m.label}</button>`).join(' ')}</div>` +
+        `<div style="overflow-x:auto"><table class="btable heat"><thead><tr><th>Engine</th>${tasks.map(t => `<th style="text-align:center">${esc(SUM.tasks[t] || t)}</th>`).join('')}</tr></thead><tbody>` +
+        fws.map(fw => `<tr><td><b style="color:${FW_COLORS[fw] || 'var(--accent)'}">${esc(fwName(fw))}</b></td>` + tasks.map(t => {
+          const v = val(fw, t), b = colBest[t];
+          if (v == null) return '<td class="h" style="color:var(--muted)">–</td>';
+          const r = b ? (metric.hi ? v / b : b / v) : 0;
+          return `<td class="h" style="background:rgba(154,168,255,${(0.08 + 0.42 * r).toFixed(2)});${v === b ? 'color:var(--green)' : ''}">${fmt(v, metric.k)}</td>`;
+        }).join('') + '</tr>').join('') + '</tbody></table></div>';
+    }
+    // 3) models on one engine
+    const engines = [...new Set(SUM.cells.map(c => c.fw))];
+    const ecells = SUM.cells.filter(c => c.fw === BF.engine &&
+      String(c.users) === String(BF.mode) &&
+      (BF.task === '*' || c.task_id === BF.task) && (BF.harness === '*' || c.harness === BF.harness));
+    const byModel = {};
+    ecells.forEach(c => (byModel[c.model] = byModel[c.model] || []).push(c));
+    const mRows = Object.entries(byModel).map(([m, cs]) => ({ m, stats: bStats(cs) }))
+      .sort((a, b) => (b.stats.tps ?? -1) - (a.stats.tps ?? -1));
+    h += `<div class="sec">Models on one engine</div><p>Every model build benchmarked on the chosen engine, with the same task, harness and mode filters.</p>` +
+      `<div class="bfilters"><div><label for="bfEng">Engine</label><select id="bfEng" onchange="BF.engine=this.value;renderComparison(true)">${bOpts(engines, BF.engine, fwName)}</select></div></div>` +
+      statsTable(mRows, 'Model build', r => `<span class="mono">${esc(r.m)}</span>`);
+    // 4) harness comparison on the chosen model
+    const hcells = bCells({ engine: '', harness: '*' });
+    const byH = {};
+    hcells.forEach(c => (byH[c.harness] = byH[c.harness] || []).push(c));
+    const hRows = Object.entries(byH).map(([hn, cs]) => ({ hn, stats: bStats(cs) }))
+      .sort((a, b) => (b.stats.pass ?? -1) - (a.stats.pass ?? -1));
+    h += `<div class="sec">Harnesses on ${esc(famName)}</div><p>Raw API calls against agent CLIs across all engines: what the agent loop costs in speed and buys in completion and quality.</p>` +
+      statsTable(hRows, 'Harness', r => `<b style="color:#e58fc4">${esc(r.hn)}</b>`);
+    box.innerHTML = h;
+  };
+  if (skipFetch === true && SUM) return go();
+  api('/api/summary').then(d => { SUM = d; go(); })
+    .catch(e => { $('cmpSummary').innerHTML = `<p class="empty">Could not load results: ${esc(e.message || e)}. Restart the backend if it was just updated.</p>`; });
+}
+
+function exportSummaryCsv() {
+  if (!SUM) return;
+  const cols = ['run', 'fw', 'model', 'family', 'harness', 'task_id', 'users', 'status', 'error_class', 'tps', 'tgs', 'pp', 'ttft', 'latency', 'tokens', 'qa', 'bench', 'agg_tps'];
+  const rows = SUM.cells.map(c => cols.map(k => csvq(c[k])).join(','));
+  downloadText([cols.join(','), ...rows].join('\n'), 'benchtest_all_cells.csv', 'text/csv');
+}
+
+function downloadText(text, name, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 /* ---- campaign (Run All) ---- */
@@ -522,31 +1173,6 @@ function _fwPhrase(fws) {
   if (n === 1) return `${fws[0]} only`;
   return n >= 4 ? 'all frameworks' : fws.join(' + ');
 }
-
-
-/* ---- per-framework model dropdowns: discovered models, fit-badged,
-   invalid (wont-fit / incompatible source) options disabled. Changing one
-   applies an ad-hoc selection immediately; Run All validates the sets. ---- */
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-/* ---- MODEL-FIRST selection: scan installed models, pick one, frameworks
-   auto-filter to the stores that can serve it ---- */
-
-
 
 
 function renderCampaign(c) {
@@ -584,13 +1210,18 @@ function renderStatus(s) {
     dot.className = 'dot ' + (st === 'up' ? 'up' : st === 'starting' ? 'wait' : 'down');
     dot.title = st;
     const modelEl = $('fwmodel-' + fw);
-    if (modelEl && FRAMEWORKS[fw]) modelEl.textContent = FRAMEWORKS[fw].model;
+    if (modelEl && FRAMEWORKS[fw]) modelEl.textContent = FRAMEWORKS[fw].model_display || FRAMEWORKS[fw].model;
   }
   state = s;
   $('runBtn').disabled = s.running;
+  refreshResultsLink(s);
+  if ($('restartBtn') && !$('restartNote').textContent.startsWith('Restarting'))
+    $('restartBtn').disabled = !!s.running;
   $('stopBtn').disabled = !s.running;
   if (s.running) {
     let txt = s.current_step || 'running…';
+    if (s.sweep && s.sweep.active)
+      txt = `Sweep step ${s.sweep.step}/${s.sweep.steps.length} (${s.sweep.steps[s.sweep.step - 1] || '?'} users) · ` + txt;
     if (s.run_started) {
       const el = Math.max(0, Math.floor(Date.now() / 1000 - s.run_started));
       txt += `  ·  ${String(Math.floor(el / 60)).padStart(2, '0')}:${String(el % 60).padStart(2, '0')}`;
@@ -601,28 +1232,68 @@ function renderStatus(s) {
 
 function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 
+/* ---- energy and cost ---- */
+// a parallel phase's energy is one figure shared by its users: counted once
+// A parallel phase is metered as one whole-chip figure; each user's row
+// shows an equal share, so every row has a value and the rows of a phase
+// still add up to the phase total (no double counting).
+function phaseUsers(r) {
+  const n = (r.phase_agg && r.phase_agg.users) || 0;
+  return n > 1 ? n : 1;
+}
+function cellWh(r) {
+  const e = r.energy;
+  if (!e || typeof e.joules !== 'number') return null;
+  return e.scope === 'phase' ? e.joules / 3600 / phaseUsers(r) : e.joules / 3600;
+}
+// a finished user in a parallel phase that is still running gets its
+// energy when the whole phase ends
+function energyPending(r) {
+  if (r.status === 'running') return true;
+  return !r.energy && results.some(x => x.status === 'running'
+    && x.framework === r.framework && x.harness === r.harness);
+}
+function energyTitle(r) {
+  const e = r.energy;
+  if (!e) return energyPending(r) ? 'measured when this parallel phase ends' : 'no energy measured for this cell';
+  const base = `${e.mean_w} W average · ${e.j_per_tok ?? '–'} J per token`;
+  return e.scope === 'phase'
+    ? `${base} — ${(e.joules / 3600).toFixed(2)} Wh for the whole phase, shared equally by its ${phaseUsers(r)} users (J per token is for all users together)`
+    : base;
+}
+function elecRate() { const v = parseFloat(($('elecRate') || {}).value); return v >= 0 ? v : 0; }
+// small amounts keep their digits: one cell often costs a fraction of a cent
+function money(v) { return '$' + (v >= 1 ? v.toFixed(2) : v >= 0.01 ? v.toFixed(3) : v.toFixed(4)); }
+
 /* ---- results table ---- */
 function renderResults() {
   const tb = $('resultsBody');
   if (!results.length) return;
   tb.innerHTML = results.map((r, i) => {
+    const agg = r.server_metrics && String(r.server_metrics).startsWith('phase aggregate');
     const ppv = r.server_pp != null ? r.server_pp.toFixed(0) : (r.pp != null ? r.pp.toFixed(0) : null);
     const tgsv = r.server_tgs != null ? r.server_tgs.toFixed(1) : (r.tgs != null ? r.tgs.toFixed(1) : null);
+    // parallel phases share one engine across N users: the server numbers
+    // are the PHASE AGGREGATE — shown with a leading ≈ so they are never
+    // mistaken for solo-cell rates
+    const mark = v => v === null ? null : (agg ? '≈' + v : v);
     return `
     <tr class="${r.status === 'running' ? 'running' : ''}">
       <td>${i + 1}</td>
-      <td style="color:var(--accent);font-weight:700">${esc(r.framework.toUpperCase())}</td>
-      <td style="color:var(--muted)">${esc(r.model.length > 28 ? r.model.slice(0, 26) + '…' : r.model)}</td>
+      <td style="color:${FW_COLORS[r.framework] || 'var(--accent)'};font-weight:700">${esc((FRAMEWORKS[r.framework] || {}).name || r.framework || '?')}</td>
+      <td class="mono" style="color:var(--muted)" title="${esc(r.model || '')}">${esc((r.model || '').length > 28 ? r.model.slice(0, 26) + '…' : (r.model || ''))}</td>
       <td style="color:#db61a2">${esc(r.harness)}</td>
       <td>${esc(r.task)}</td>
-      <td title="${r.server_pp ? 'server-measured' : (r.pp ? 'client-measured' : 'not available for this cell')}">${ppv === null ? (r.status === 'done' ? '–' : '…') : ppv}</td>
-      <td title="ctx fill ${r.ctx_fill_pct ?? '–'}% · ~${r.est_gbps ?? '–'} GB/s est${r.server_cached_tokens != null ? ' · ' + r.server_cached_tokens + ' cached tok' : ''}">${tgsv === null ? (r.status === 'done' ? '–' : '…') : tgsv}</td>
-      <td style="color:var(--green);font-weight:700">${r.tps == null ? (r.status === 'done' ? '–' : '…') : r.tps.toFixed(1)}</td>
+      <td title="${r.server_metrics ? esc(r.server_metrics) : (r.server_pp ? 'server-measured' : (r.pp ? 'client-measured' : 'not available for this cell'))}">${ppv === null ? (r.status === 'done' ? '–' : '…') : mark(ppv)}</td>
+      <td title="ctx fill ${r.ctx_fill_pct ?? '–'}% · ${r.est_gbps != null ? '~' + r.est_gbps + ' GB/s est' : (r.est_gbps_note ? 'bandwidth ' + esc(r.est_gbps_note) : '~– GB/s est')}${r.server_cached_tokens != null ? ' · ' + r.server_cached_tokens + ' cached tok' : ''}${r.server_cache_hit_pct != null ? ' · prompt cache hit ' + r.server_cache_hit_pct + '% (PP counts only computed tokens)' : ''}${r.server_metrics ? ' · ' + esc(r.server_metrics) : ''}" style="color:var(--green);font-weight:700">${tgsv === null ? (r.status === 'done' ? '–' : '…') : mark(tgsv)}</td>
+      <td style="color:var(--muted)" title="tokens ÷ whole cell time, including prompt reading, tool runs and waits — low for short answers by design">${r.tps == null ? (r.status === 'done' ? '–' : '…') : r.tps.toFixed(1)}</td>
       <td>${r.latency == null ? '…' : r.latency.toFixed(2)}</td>
       <td>${r.iterations == null ? '–' : r.iterations}</td>
       <td>${r.tokens == null ? '…' : r.tokens}</td>
-      <td title="${esc(r.qa_notes || '')}">${r.qa_score == null ? '–' : '<b style="color:' + (r.qa_score >= 80 ? 'var(--green)' : r.qa_score >= 50 ? 'var(--amber)' : 'var(--red)') + '">' + r.qa_score + '</b>'}</td>
-      <td><a class="cell-link" onclick="showCellDetail(${i})" title="${r.error ? esc(r.error) : 'Click for detail'}"><span class="tag ${r.status}" title="${r.truncated ? 'Response hit the max_tokens cap and was cut off — output may be incomplete' : ''}">${r.status}${r.truncated ? ' ⚠' : ''}</span></a></td>
+      <td title="${esc(energyTitle(r))}">${cellWh(r) == null ? (energyPending(r) ? '…' : '–') : cellWh(r).toFixed(2) + (r.energy.scope === 'phase' ? '*' : '')}</td>
+      <td title="${esc(energyTitle(r))}">${cellWh(r) == null ? (energyPending(r) ? '…' : '–') : money(cellWh(r) / 1000 * elecRate()) + (r.energy.scope === 'phase' ? '*' : '')}</td>
+      <td title="${esc(r.contaminated ? 'Left out of scores: the agent reached ' + r.contaminated.map(f => f.kind + ' (' + f.call + ')').join('; ') : r.integrity_attempts ? 'Score kept: the agent tried to reach ' + r.integrity_attempts.map(f => f.kind + ' (' + f.call + ')').join('; ') + ' — the sandbox blocked it. ' + (r.qa_notes || '') : (r.qa_notes || ''))}">${r.qa_score == null ? '–' : (r.contaminated ? '<s style="color:var(--muted)">' + r.qa_score + '</s> <b style="color:var(--red)">⚑</b>' : r.integrity_attempts ? '<b style="color:' + (r.qa_score >= 80 ? 'var(--green)' : r.qa_score >= 50 ? 'var(--amber)' : 'var(--red)') + '">' + r.qa_score + '</b> <span style="color:var(--muted)" title="blocked attempt">⚐</span>' : '<b style="color:' + (r.qa_score >= 80 ? 'var(--green)' : r.qa_score >= 50 ? 'var(--amber)' : 'var(--red)') + '">' + r.qa_score + '</b>')}</td>
+      <td><a class="cell-link" onclick="showCellDetail(${i})" title="${esc(failureTip(r))}"><span class="tag ${r.status}">${r.status}${r.truncated ? ' ⚠' : ''}</span></a></td>
       <td>${r.output_url ? `<button class="mini" onclick="window.open('${r.output_url}','_blank')">Open ▸</button>` : (r.status === 'done' ? '<span style="color:var(--muted)">text</span>' : '')}</td>
     </tr>`;}).join('');
 
@@ -630,20 +1301,24 @@ function renderResults() {
   $('stTotal').textContent = done.length;
   $('stPass').textContent = done.filter(r => r.status === 'done').length;
   $('stFail').textContent = done.filter(r => r.status === 'error').length;
+  const whs = done.map(cellWh).filter(v => v != null);
+  const totWh = whs.reduce((a, b) => a + b, 0);
+  $('stEnergy').textContent = whs.length ? (totWh >= 1000 ? (totWh / 1000).toFixed(2) + ' kWh' : totWh.toFixed(1) + ' Wh') : '--';
+  $('stCost').textContent = whs.length ? money(totWh / 1000 * elecRate()) : '--';
   const tpsVals = done.filter(r => r.tps).map(r => r.tps);
   $('stTps').textContent = tpsVals.length ? (tpsVals.reduce((a, b) => a + b, 0) / tpsVals.length).toFixed(1) : '--';
   // best framework by avg tok/s
   const byFw = {};
   done.filter(r => r.tps).forEach(r => (byFw[r.framework] = byFw[r.framework] || []).push(r.tps));
   const best = Object.entries(byFw).map(([f, v]) => [f, v.reduce((a, b) => a + b, 0) / v.length]).sort((a, b) => b[1] - a[1])[0];
-  $('stBest').textContent = best ? `${best[0].toUpperCase()} (${best[1].toFixed(1)})` : '--';
+  $('stBest').textContent = best ? `${(FRAMEWORKS[best[0]] || {}).name || best[0]} (${best[1].toFixed(1)})` : '--';
   const withArtifacts = done.filter(r => r.output_url);
   $('stUsable').textContent = withArtifacts.length ? `${withArtifacts.length}/${done.length}` : '--';
   // winning combo: fastest completed cell with an artifact
   if (withArtifacts.length) {
     const win = withArtifacts.slice().sort((a, b) =>
       ((a.latency == null ? 1e9 : a.latency) - (b.latency == null ? 1e9 : b.latency)))[0];
-    $('stWinner').textContent = `${win.framework.toUpperCase()} / ${win.harness}`;
+    $('stWinner').textContent = `${(FRAMEWORKS[win.framework] || {}).name || win.framework} / ${win.harness}`;
     $('stWinner').parentElement.title =
       `${win.latency}s · ${(win.tps || 0).toFixed(1)} tok/s · ${win.task}`;
   } else {
@@ -653,18 +1328,24 @@ function renderResults() {
 }
 
 /* ---- comparison chart (last run) ---- */
-let chartMetric = 'tps';
+let chartMetric = 'tgs';
 let lastChartSig = '';
 const METRIC_INFO = {
   tps: { title: 'Overall throughput — tok/s', unit: 'tok/s' },
   tgs: { title: 'Token generation (decode) — tok/s', unit: 'tok/s' },
   pp:  { title: 'Prompt processing (prefill) — tok/s', unit: 'tok/s' },
+  energy: { title: 'Energy per cell — Wh (whole chip while the cell ran; longer cells use more)', unit: 'Wh per cell', cost: true },
+  jtok: { title: 'Energy per output token — joules (lower is more efficient)', unit: 'J per token' },
 };
-const metricOf = (r, m) => r['server_' + m] ?? r[m];
+const metricOf = (r, m) => m === 'energy' ? cellWh(r)
+  : m === 'jtok' ? ((r.energy && !(r.energy.scope === 'phase' && r.user > 1)) ? r.energy.j_per_tok ?? null : null)
+  : r['server_' + m] ?? r[m];
+// small values (Wh, J/token) keep their decimals on labels and axes
+const fmtV = v => v >= 100 ? Math.round(v).toString() : v >= 10 ? v.toFixed(1) : v.toFixed(2);
 
 function setMetric(m) {
   chartMetric = m;
-  document.querySelectorAll('.ctab').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  document.querySelectorAll('.ctab[data-m]').forEach(b => b.classList.toggle('on', b.dataset.m === m));
   drawChart();
 }
 
@@ -721,13 +1402,17 @@ function drawChart(canvasId = 'chart', ch = 210) {
     ctx.strokeStyle = '#21262d'; ctx.beginPath();
     ctx.moveTo(L, y); ctx.lineTo(cw - R, y); ctx.stroke();
     ctx.fillStyle = '#6e7681';
-    ctx.fillText((ymax * i / 4) >= 100 ? Math.round(ymax * i / 4) : (ymax * i / 4).toFixed(1), L - 6, y);
+    ctx.fillText(fmtV(ymax * i / 4), L - 6, y);
   }
   // x labels
   ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#8b949e';
   cats.forEach((h, i) => {
     const x = L + pw * (cats.length === 1 ? 0.5 : i / (cats.length - 1));
-    ctx.fillText(h.length > 12 ? h.slice(0, 11) + '…' : h, x, ch - B + 6);
+    // edge labels anchor inward so they aren't clipped by the canvas edge
+    ctx.textAlign = cats.length > 1 && i === 0 ? 'left'
+      : cats.length > 1 && i === cats.length - 1 ? 'right' : 'center';
+    ctx.fillText(canvasId === 'chart' && h.length > 12 ? h.slice(0, 11) + '…' : h,
+      x + (ctx.textAlign === 'left' ? -4 : ctx.textAlign === 'right' ? 4 : 0), ch - B + 6);
   });
   // lines
   series.forEach(s => {
@@ -749,15 +1434,23 @@ function drawChart(canvasId = 'chart', ch = 210) {
       const y = T + ph - (v / ymax) * ph;
       ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fill();
       ctx.font = '9px ui-monospace, Menlo, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-      ctx.fillText(v.toFixed(1), x, y - 5);
+      ctx.fillText(fmtV(v), x, y - 5);
     });
   });
-  // legend + averages in the note line
-  $('chartNote').innerHTML = series.map(s => {
+  // legend + averages: the small panel shows it in its note line; the
+  // expanded chart (a modal, where that line isn't visible) gets its own
+  const legend = series.map(s => {
     const vs = s.vals.filter(v => v != null);
     const avg = vs.length ? (vs.reduce((a, b) => a + b, 0) / vs.length) : 0;
-    return `<span style="color:${FW_COLORS[s.fw] || '#fff'}">■ ${s.fw.toUpperCase()} ${avg.toFixed(1)}</span>`;
-  }).join(' &nbsp;·&nbsp; ') + ` <span style="color:#6e7681">${mi.unit}</span>`;
+    const name = canvasId === 'chart' ? s.fw.toUpperCase()
+      : ((FRAMEWORKS[s.fw] || {}).name || s.fw);
+    // the energy view also prices each engine's cells at the user's rate
+    const tot = mi.cost ? rows.filter(r => r.framework === s.fw).reduce((a, r) => a + (metricOf(r, 'energy') || 0), 0) : 0;
+    const cost = mi.cost ? ` · ${(tot).toFixed(1)} Wh total = ${money(tot / 1000 * elecRate())}` : '';
+    return `<span style="color:${FW_COLORS[s.fw] || '#fff'};white-space:nowrap">■ ${esc(name)} ${fmtV(avg)}${cost}</span>`;
+  }).join(' &nbsp;·&nbsp; ') + ` <span style="color:#6e7681">${mi.unit} (average across harnesses)${mi.cost ? ` · cost at $${elecRate().toFixed(2)}/kWh` : ''}</span>`;
+  if (canvasId === 'chart') $('chartNote').innerHTML = legend;
+  else if ($(canvasId + 'Legend')) $(canvasId + 'Legend').innerHTML = legend;
 }
 
 window.addEventListener('resize', () => { lastChartSig = ''; drawChart(); });
@@ -779,9 +1472,150 @@ async function pollActivity() {
   if (lines.length) box.scrollTop = box.scrollHeight;
 }
 
+let REC = null, recLastRunning = null, LAST_RUN_STATS = null;
+const gid = id => document.getElementById(id);
+
+/* ---- run mode (single / parallel users) + context per user ----
+   One context selector drives both the run (every engine's start command)
+   and the Parallel users planner. Each mode remembers its own choice. */
+const CTX_BY_MODE = { single: '', parallel: '65536' };
+const ctxK = v => v >= 1024 ? Math.round(v / 1024) + 'K' : String(v);
+function runMode() {
+  const r = document.querySelector('input[name="runMode"]:checked');
+  return r ? r.value : 'single';
+}
+function modelDefaultCtx() {
+  const on = selectedFws();
+  const xs = Object.entries(FRAMEWORKS || {})
+    .filter(([fw]) => !on.length || on.includes(fw))
+    .map(([, f]) => +f.ctx_tokens).filter(Boolean);
+  return xs.length ? Math.max(...xs) : 131072;
+}
+function planCtx() { return +gid('runCtx').value || modelDefaultCtx(); }
+function renderRunCtxNote() {
+  const sel = gid('runCtx'), mode = runMode();
+  const dflt = sel.querySelector('option[value=""]');
+  dflt.disabled = mode === 'parallel';
+  dflt.textContent = `Model default (${ctxK(modelDefaultCtx())})`;
+  const ctx = planCtx();
+  let note = sel.value
+    ? `Every engine starts with a ${ctxK(ctx)} window per user; replies are capped at ${ctxK(Math.min(65536, ctx))}.`
+    : `Each engine uses its model set's own window (${ctxK(ctx)}).`;
+  // tasks that need more room than the chosen window (task.min_ctx)
+  const tight = (TASKS || []).filter(t => t.min_ctx && ctx < t.min_ctx
+    && tickedTasks().includes(t.id));
+  if (tight.length)
+    note += ' ' + tight.map(t => `${t.name.split(' · ')[0]} needs ${ctxK(t.min_ctx)}`).join(', ')
+      + ' and may be cut off at this size.';
+  if (mode === 'parallel' && ctx > 65536)
+    note += ' Larger windows need more memory per user, so fewer users fit.';
+  gid('runCtxNote').textContent = note;
+  gid('recCtxLabel').textContent = `Context per user: ${ctxK(ctx)}` +
+    (mode === 'single' ? ' (single-user mode; switch to Parallel users to run more)' : '');
+}
+function setRunMode(mode, persist = true) {
+  const r = document.querySelector(`input[name="runMode"][value="${mode}"]`);
+  if (r) r.checked = true;
+  gid('parallelToggle').checked = mode === 'parallel';
+  gid('runCtx').value = CTX_BY_MODE[mode] ?? '';
+  if (mode === 'parallel' && !gid('runCtx').value) gid('runCtx').value = '65536';
+  renderRunCtxNote();
+  updateRunBtn(); refreshTaskDD();
+  if (persist) { saveSettings(); loadRecommend(); }
+}
+
+async function loadRecommend() {
+  const ctx = planCtx();
+  renderRunCtxNote();
+  try {
+    const cap = await api(`/api/capacity?ctx=${ctx}`);
+    REC = cap.recommend;
+    renderRecommend();
+    refreshTaskDD();
+  } catch (e) {
+    gid('recBody').textContent = 'Recommendation unavailable: ' + e.message;
+  }
+}
+
+function renderRecommend() {
+  if (!REC) return;
+  const on = selectedFws();
+  const engines = REC.engines.filter(e => on.length ? on.includes(e.fw) : true);
+  const K2 = v => v >= 1024 ? Math.round(v / 1024) + 'K' : v;
+  const m = REC.machine || {};
+  const usable = REC.ceiling_gb || 0;
+  let h = `<div class="rec-sub" style="font-size:11.5px;margin-bottom:8px">` +
+    (m.total_gb ? `${esc(m.chip || 'Mac')}, ${m.total_gb} GB RAM, ${usable} GB usable by the GPU. `
+                : 'Memory size unknown on this machine (not macOS?), so every budget reads 0. ') +
+    `OS and apps hold <b>${REC.os_baseline_gb} GB</b>${REC.os_baseline_source === 'estimated' ? ' (estimate)' : ''}. ` +
+    `Context ${K2(REC.ctx)} per user.</div>`;
+  if (!engines.length) {
+    gid('recBody').innerHTML = h + '<p class="empty">Pick a model for at least one engine.</p>';
+    return;
+  }
+  const tone = v => v >= 4 ? 'ok' : v >= 1 ? 'mid' : 'low';
+  const num = v => v >= 64 ? '64+' : v;
+  const basisText = (e, cls) => {
+    const b = e['basis_' + cls];
+    if (b === 'proven') return `ran ${e['max_users_' + cls]} without memory errors (formula: ${e['formula_' + cls]})`;
+    if (b === 'capped') return `engine ran out of memory at ${e.shed_at} (formula: ${e['formula_' + cls]})`;
+    return e['ran_' + cls] ? `fits in RAM · ran ${e['ran_' + cls]} cleanly` : 'fits in RAM';
+  };
+  // total memory for n agent users, coloured by what is known about it
+  const strip = e => {
+    const rec = e.max_users_agent, proven = e.ran_agent || 0;
+    const last = Math.min(16, Math.max(6, rec + 2));
+    let out = '';
+    for (let n = 1; n <= last; n++) {
+      const gb = e.fixed_gb + n * e.per_user_agent_gb;
+      let cls = gb <= usable * 0.9 ? 'fit' : gb <= usable ? 'tight' : 'over';
+      let why = cls === 'fit' ? 'fits in usable RAM' : cls === 'tight' ? 'within 10% of usable RAM'
+        : 'above usable RAM — macOS compresses memory, users slow down';
+      if (cls === 'over' && n <= proven) { cls = 'proven'; why = 'above usable RAM but ran without memory errors'; }
+      if (e.shed_at && n >= e.shed_at) { cls = 'no'; why = `the engine ran out of memory at ${e.shed_at} users`; }
+      out += `<span class="${cls}${n === rec ? ' rec' : ''}" title="${n} agent user${n > 1 ? 's' : ''}: ${gb.toFixed(1)} GB of ${usable} GB — ${why}">${n}<b>${Math.round(gb)}</b></span>`;
+    }
+    return `<div class="memstrip">${out}</div>`;
+  };
+  h += '<div style="overflow-x:auto"><table class="rec-table">' +
+    '<tr><th>Engine and model</th><th title="Weights the engine keeps in RAM: measured from past runs when available, else size on disk">Weights</th>' +
+    '<th title="Memory each extra session adds: KV cache for its context, or the growth measured in past parallel runs scaled to this context, whichever is larger. Agent / raw.">Per user</th>' +
+    '<th title="pi, opencode, aider, hart: each session is budgeted at its FULL context window">Agent users</th>' +
+    '<th title="raw, raw+: each call is budgeted at half the window. Engines that reserve KV at start pay the full window.">Raw users</th></tr>';
+  for (const e of engines) {
+    const warn = (e.warnings || []).length
+      ? `<span title="${esc(e.warnings.join('\n\n'))}" style="color:var(--amber);cursor:help">⚠︎</span> ` : '';
+    h += `<tr style="border-top:1px solid var(--border)"><td>${warn}<b style="color:${FW_COLORS[e.fw] || 'var(--accent)'}">${esc(e.name || e.fw)}</b>` +
+      `<div class="rec-sub mono">${esc((e.model || '').split('/').pop().split('--').pop())}</div></td>` +
+      `<td>${e.weights_gb} GB<div class="rec-sub">${e.weights_source === 'measured RAM' ? 'measured' : e.weights_source === 'disk' ? 'on disk' : 'config guess'}${e.draft_gb ? ' + ' + e.draft_gb + ' GB draft' : ''}</div></td>` +
+      `<td>${e.per_user_agent_gb} / ${e.per_user_raw_gb} GB<div class="rec-sub">${esc(e.kv_gb_per_user_source)}${e.kv_source === 'estimated' ? ', KV estimated' : ''}</div></td>` +
+      `<td title="${esc(e.math_agent)}"><span class="rec-n ${tone(e.max_users_agent)}">${num(e.max_users_agent)}</span><div class="rec-sub">${esc(basisText(e, 'agent'))}</div></td>` +
+      `<td title="${esc(e.math_raw)}"><span class="rec-n ${tone(e.max_users_raw)}">${num(e.max_users_raw)}</span><div class="rec-sub">${esc(basisText(e, 'raw'))}</div></td>` +
+      `</tr><tr><td colspan="5" style="padding-top:0"><div class="rec-sub" style="margin-bottom:3px">Memory as agent users are added (users, then GB in use). Outlined: the recommendation.</div>${strip(e)}</td></tr>`;
+  }
+  h += '</table></div>';
+  const warned = engines.filter(e => (e.warnings || []).length);
+  if (warned.length)
+    h += `<div style="color:var(--amber);font-size:11px;line-height:1.6;margin-top:6px">⚠︎ ${warned.map(e => esc(e.name || e.fw) + ': ' + esc(e.warnings[e.warnings.length - 1])).join('<br>⚠︎ ')}</div>`;
+  h += `<div class="rec-sub" style="margin-top:8px;line-height:1.7">` +
+    `<span class="memstrip" style="display:inline-flex;vertical-align:middle"><span class="fit">fits</span><span class="tight">tight</span><span class="over">over RAM</span><span class="proven">over RAM, proven</span><span class="no">engine ran out</span></span> ` +
+    `The number is the memory formula, raised to what a past run at this context proved (no engine memory errors, most cells finished) and kept below any count where the engine ran out of memory. ` +
+    `Running more is allowed: engines then slow down or drop requests, which is itself a result. The memory guard stops a run before macOS runs out of memory.</div>`;
+  gid('recBody').innerHTML = h;
+}
+
+function pollRecommendRefresh(s) {
+  // a run just finished: recompute the table (the OS/apps baseline may have
+  // moved while the engines were loaded)
+  if (recLastRunning && !s.running) loadRecommend().catch(() => {});
+  recLastRunning = !!s.running;
+}
+
 async function poll() {
   try {
     const s = await api('/api/state');
+    LAST_RUN_STATS = s.last_run_stats || LAST_RUN_STATS;
+    pollRecommendRefresh(s);
     renderStatus(s);
     results = s.results || [];
     renderResults();
@@ -793,10 +1627,6 @@ async function poll() {
 }
 
 
-/* ---- actions ---- */
-
-
-
 /* ---- MODEL & FRAMEWORK PICKER: no checkboxes, no radios. One row per
    framework: a folder input (the tool lists every model it finds in it), a
    dropdown (selecting a model = using that framework; — off — skips it),
@@ -806,12 +1636,12 @@ function fwRowHtml(fw) {
   const f = FRAMEWORKS[fw] || {};
   return '<div class="fwPickRow" data-fw="' + esc(fw) + '" style="border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:8px">' +
     '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">' +
-    '<b style="width:92px;font-size:12px">' + esc(f.name || fw) + '</b>' +
+    '<b style="width:110px;font-size:12.5px;color:' + (FW_COLORS[fw] || 'var(--accent)') + '">' + esc(f.name || fw) + '</b>' +
     '<input class="fwFolder" data-fw="' + esc(fw) + '" spellcheck="false" placeholder="/path/to/model/folder"' +
     ' style="flex:1;padding:5px 8px;font-size:11px;font-family:monospace">' +
-    '<button class="mini" title="list the models in this folder" onclick="loadFolder(\'' + esc(fw) + '\')">↻ Load</button></div>' +
+    '<button class="mini" title="List the models in this folder" onclick="loadFolder(\'' + esc(fw) + '\')">Scan</button></div>' +
     '<div style="display:flex;align-items:center;gap:8px">' +
-    '<span style="width:92px;font-size:11px;color:var(--muted)">Model</span>' +
+    '<span style="width:110px;font-size:11.5px;color:var(--muted)">Model</span>' +
     '<select class="fwModelSel" data-fw="' + esc(fw) + '" style="flex:1;padding:6px;font-size:12px" onchange="applySelection()">' +
     '<option value="">— off —</option></select>' +
     '<button class="mini" onclick="validateModel(\'' + esc(fw) + '\')">Validate</button></div>' +
@@ -823,18 +1653,19 @@ async function initModelPanel() {
     Object.keys(FRAMEWORKS).map(fwRowHtml).join('');
   try {
     const m = await api('/api/machine');
-    document.getElementById('machineLine').textContent =
-      (m.chip || 'Mac') + ' \u00b7 ' + m.total_gb + ' GB RAM \u00b7 ~' + m.usable_gb + ' GB usable';
-    const defaults = { omlx: m.hf_cache, mlxvlm: m.hf_cache,
-                       mlxserve: m.hf_cache, vllm: m.hf_cache,
-                       mtplx: m.mtplx_store };
+    document.getElementById('machineLine').textContent = m.total_gb
+      ? `${m.chip || 'Mac'}, ${m.total_gb} GB RAM, about ${m.usable_gb} GB usable by the GPU`
+      : `${m.chip || 'This machine'}: memory size unknown (not macOS?) — fit checks are off`;
+    // ONE model folder for every engine: the Hugging Face cache (MTPLX
+    // included — scripts/migrate_mtplx_to_hf_cache.py moves its models)
     Object.keys(FRAMEWORKS).forEach(fw => {
       const inp = document.querySelector('.fwFolder[data-fw="' + fw + '"]');
-      if (inp && !inp.value && defaults[fw]) inp.value = defaults[fw];
+      if (inp && !inp.value && m.hf_cache) inp.value = m.hf_cache;
     });
   } catch (e) {}
   await Promise.all(Object.keys(FRAMEWORKS).map(fw => loadFolder(fw, true)));
   renderSetInfoLine();
+  loadRecommend().catch(() => {});
 }
 
 async function loadFolder(fw, quiet) {
@@ -843,7 +1674,18 @@ async function loadFolder(fw, quiet) {
   const v = document.getElementById('verdict-' + fw);
   if (v) { v.textContent = ''; v.style.color = 'var(--muted)'; }
   const folder = ((inp && inp.value) || '').trim();
-  if (!folder) { sel.innerHTML = '<option value="">— off —</option>'; return; }
+  if (!folder) {
+    // no folder scanned: still offer the backend's current selection — that is
+    // how -hf-style frameworks (llama.cpp) surface their model without a
+    // scannable folder.
+    const f = FRAMEWORKS[fw] || {};
+    const cur = (f.model_available !== false)
+      ? (f.model_display || f.model || '') : '';
+    sel.innerHTML = '<option value="">— off —</option>' +
+      (cur ? '<option value="' + esc(cur) + '" selected>' +
+             esc(cur.split('/').pop()) + '</option>' : '');
+    return;
+  }
   let models = [];
   try {
     const d = await api('/api/models/folder?path=' + encodeURIComponent(folder));
@@ -854,9 +1696,16 @@ async function loadFolder(fw, quiet) {
     if (!quiet) alert('Folder scan failed: ' + (e.message || e));
     return;
   }
+  // offer each engine only the formats it can load: llama.cpp → GGUF,
+  // MTPLX → MTPLX-format repos, MLX engines → MLX safetensors (MTPLX repos
+  // are MLX-loadable too)
+  const src = (FRAMEWORKS[fw] || {}).model_source || 'hf';
+  const okFmt = src === 'gguf' ? ['gguf'] : src === 'mtplx' ? ['mtplx'] : ['mlx', 'mtplx'];
+  const hidden = models.filter(m => m.format && !okFmt.includes(m.format)).length;
+  models = models.filter(m => !m.format || okFmt.includes(m.format));
   models.sort((a, b) => (a.size_gb || 0) - (b.size_gb || 0));
   const f = FRAMEWORKS[fw] || {};
-  const cur = f.model_display || f.model || '';
+  const cur = f.default_off ? '' : (f.model_display || f.model || '');
   if (cur && f.model_available !== false && !models.some(m => m.id === cur))
     models.unshift({ id: cur, size_gb: null });
   sel.innerHTML = '<option value="">— off —</option>' + models.map(m =>
@@ -864,6 +1713,9 @@ async function loadFolder(fw, quiet) {
     esc(m.id.split('/').pop()) +
     (m.size_gb ? '  \u2014 ' + m.size_gb + ' GB' : '') + '</option>').join('');
   sel.title = models.map(m => m.id + (m.size_gb ? ' (' + m.size_gb + ' GB)' : '')).join('\n');
+  if (v && !quiet && hidden) {
+    v.textContent = `${models.length} loadable model(s); ${hidden} in other formats hidden (this engine loads ${okFmt.join('/')}).`;
+  }
 }
 
 async function validateModel(fw) {
@@ -904,6 +1756,7 @@ async function applySelection() {
     FRAMEWORKS[fw] = Object.assign({}, FRAMEWORKS[fw], res.frameworks[fw]);
   }
   renderSetInfoLine();
+  loadRecommend().catch(() => {});
 }
 
 function selectedFws() {
@@ -924,17 +1777,30 @@ function renderSetInfoLine() {
                  : '<span style="color:var(--red)">no model selected</span>';
 }
 
+async function loadEnergyStatus() {
+  const el = document.getElementById('energyNote');
+  try {
+    const e = await api('/api/energy');
+    el.textContent = e.available
+      ? 'Energy: measured during runs (joules per token, tok/s per watt).'
+      : e.macos ? 'Energy: not measured. To record joules per token, run "make energy-setup" once in Terminal (it asks for your password), then reload.'
+      : '';
+  } catch (err) { el.textContent = ''; }
+}
+
 async function startRun() {
   // the ticked task chips + model dropdowns ARE the selection: apply the
   // picked models, then run the ticked tasks in order against them
   const task_ids = tickedTasks();
   if (!task_ids.length) return alert('Tick at least one task.');
-  const picks = {};
+  let picks = {};
   document.querySelectorAll('.fwModelSel').forEach(s => { if (s.value) picks[s.dataset.fw] = s.value; });
   const frameworks = Object.keys(picks);
   if (!frameworks.length) return alert('Select a model in at least one framework dropdown.');
   const harnesses = [...document.querySelectorAll('#harnessGrid input:checked')].map(i => i.value);
   if (!harnesses.length) return alert('Select at least one harness.');
+  let sweepUsersForRun = null;
+  try { sweepUsersForRun = sweepSteps(); } catch (e) { return alert(e.message); }
   const res = await api('/api/model_set', { models: picks });
   if (!res.ok) return alert(res.error || 'model combination rejected');
   for (const fw in res.frameworks) {
@@ -947,30 +1813,156 @@ async function startRun() {
     task_ids,
     settings: {
       temperature: parseFloat($('temp').value),
-      max_tokens: parseInt($('maxTok').value),
+      reasoning: $('reasoningSel').value,
       cell_timeout_s: (parseInt($('cellMin').value) || 120) * 60,
-      top_p: parseFloat($('topP').value)
+      long_cell_timeout_s: (parseInt($('cellMinLong').value) || 45) * 60,
+      repeats: parseInt($('repeats').value) || 1,
+      memory_guard: $('memGuardToggle').checked,
+      users: (parseInt($('parUsers').value) || 0) || undefined,
+      ctx_tokens: (parseInt(document.getElementById('runCtx').value) || 0) || undefined,
+      sweep_users: sweepUsersForRun || undefined
     }
   };
   if (task_ids.includes('__custom__')) payload.prompt = $('promptBox').value;
-  api('/api/run', payload);
+  // direct read: the $() helper has been observed to intermittently return
+  // null here in the in-app browser, which silently killed the whole run
+  const parToggle = document.getElementById('parallelToggle');
+  if (parToggle && parToggle.checked) {
+    // one task is fine when the user count comes from Parallel users or a
+    // sweep (sessions cycle the task list — the cleanest curve)
+    if (task_ids.length < 2 && !sweepUsersForRun && !(parseInt($('parUsers').value) > 1))
+      return alert('Parallel runs the SELECTED tasks at once \u2014 tick at least 2 tasks, set Parallel users in Settings, or use Sweep users.');
+    payload.parallel = true;
+  }
+  const res2 = await api('/api/run', payload);
+  if (!res2.ok) return alert('Run failed to start: ' + (res2.error || 'unknown error'));
+  $('runStatus').textContent = 'starting\u2026';
 }
 
 function stopRun() { api('/api/stop', {}); }
+
+async function restartBackend() {
+  const btn = $('restartBtn'), note = $('restartNote');
+  if (state.running) { note.textContent = 'Stop the run first.'; return; }
+  btn.disabled = true;
+  note.textContent = 'Restarting…';
+  let before = null;
+  try { before = await api('/api/health'); } catch (e) {}
+  try {
+    const r = await api('/api/restart', {});
+    if (!r.ok) { note.textContent = r.error || 'Restart refused.'; btn.disabled = false; return; }
+  } catch (e) { /* the connection may close as the process restarts */ }
+  const t0 = Date.now();
+  await new Promise(r => setTimeout(r, 1500));
+  while (Date.now() - t0 < 60000) {
+    try {
+      const h = await api('/api/health');
+      if (h.ok && (!before || h.ts > before.ts)) {
+        note.textContent = 'Restarted' + (h.version ? ' (v' + h.version + ')' : '') + ' — reloading';
+        setTimeout(() => location.reload(), 600);
+        return;
+      }
+    } catch (e) { /* still coming up */ }
+    await new Promise(r => setTimeout(r, 1000));
+  }
+  note.textContent = 'The backend did not come back within 60 s — check logs/backend.log, or run: make start';
+  btn.disabled = false;
+}
 
 function csvq(v) {
   const s = String(v ?? '');
   return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 function exportCsv() {
-  const head = 'framework,model,harness,task,latency_s,tokens,tps,status\n';
-  const rows = results.filter(r => r.status !== 'running').map(r =>
-    [r.framework, r.model, r.harness, r.task, r.latency, r.tokens, r.tps, r.status].map(csvq).join(',')).join('\n');
-  const blob = new Blob([head + rows], { type: 'text/csv' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'benchmark_results.csv';
-  a.click();
+  const cols = ['framework', 'model', 'harness', 'task', 'user', 'status', 'error', 'latency', 'tokens', 'tps', 'tgs', 'pp', 'server_tgs', 'server_pp', 'ttft', 'iterations', 'qa_score', 'contaminated'];
+  const rows = results.filter(r => r.status !== 'running').map(r => {
+    const wh = cellWh(r);
+    return cols.map(k => csvq(k === 'contaminated' ? (r.contaminated || []).map(f => f.kind).join('; ') : r[k])).concat(csvq(r.bench ? r.bench.score : ''),
+      csvq(wh == null ? '' : wh.toFixed(3)), csvq(wh == null ? '' : (wh / 1000 * elecRate()).toFixed(4))).join(',');
+  });
+  downloadText([cols.concat('bench_score', 'energy_wh', 'cost_usd').join(','), ...rows].join('\n'), 'benchmark_results.csv', 'text/csv');
+}
+
+/* ---- Results report: the finished run as three tables ---- */
+let reportReady = null;     // null = unknown, false = none, true = available
+let reportWasRunning = null;
+async function refreshResultsLink(s) {
+  const link = $('resultsLink');
+  if (!link) return;
+  if (s.running) {
+    link.classList.add('off');
+    link.title = 'Opens when the run has finished';
+    reportWasRunning = true;
+    return;
+  }
+  // check once after load and again each time a run ends
+  if (reportReady === null || reportWasRunning) {
+    reportWasRunning = false;
+    try { reportReady = !!(await api('/api/run_report')).ok; } catch (e) { reportReady = false; }
+  }
+  link.classList.toggle('off', !reportReady);
+  link.title = reportReady
+    ? 'Scores by engine and by harness for every task in the last run'
+    : 'No finished single-user run yet';
+}
+
+function repCell(v, low = 80) {
+  if (v == null) return '<td>–</td>';
+  return `<td class="${v < low ? 'low' : ''}">${Number(v).toFixed(0)}</td>`;
+}
+function repNum(v, d = 0) { return v == null ? '–' : Number(v).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: d }); }
+function repCost(wh, rate) { return wh == null || !(rate >= 0) ? '–' : money(wh / 1000 * rate); }
+function repMean(vals) { const v = vals.filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; }
+
+async function openResultsReport() {
+  let r;
+  try { r = await api('/api/run_report'); } catch (e) { r = { ok: false, error: String(e) }; }
+  if (!r.ok) return openModal('Results', `<p style="color:var(--muted)">${esc(r.error || 'No finished run yet.')}</p>`);
+  const rate = parseFloat($('elecRate').value);
+  const when = t => new Date(t * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const eng = r.engines, har = r.harnesses;
+  const energyNote = r.energy_measured
+    ? `Energy is whole-chip power measured by powermetrics while each cell ran; cost uses $${rate.toFixed(2)}/kWh (change it in Settings).`
+    : 'No energy was measured for this run. Run "make energy-setup" once, then the next run records energy and cost.';
+
+  // 1. task x engine
+  let h = `<div class="rep-sub">${r.tasks.length} tasks · ${eng.length} engines · ${har.length} harnesses · ${when(r.started)} → ${when(r.finished)}. Scores are 0–100; cells under 80 are highlighted.</div>`;
+  h += `<div class="rep-h"><b>Score by task and engine</b> <span class="rep-sub">mean over the ${har.length} harnesses</span></div>`;
+  h += `<table class="rep-table"><tr><th>Task</th>${eng.map(e => `<th>${esc(e.name)}</th>`).join('')}</tr>`;
+  for (const t of r.tasks)
+    h += `<tr><td>${esc(t.name)}</td>${eng.map(e => repCell(r.by_task_engine[t.id][e.id])).join('')}</tr>`;
+  h += `<tr class="total"><td>All tasks</td>${eng.map(e => `<td>${repNum(repMean(r.tasks.map(t => r.by_task_engine[t.id][e.id])), 1)}</td>`).join('')}</tr></table>`;
+
+  // 2. engine summary
+  h += `<div class="rep-h"><b>Engines</b> <span class="rep-sub">speeds from the probe tasks where they ran (median, server-side)</span></div>`;
+  h += `<table class="rep-table"><tr><th>Engine</th><th>Mean score</th><th>Cells</th><th>Errors</th><th>Hours busy</th><th>Decode tok/s</th><th>Prefill tok/s</th><th>Energy (Wh)</th><th>Cost</th></tr>`;
+  for (const e of r.engine_summary.slice().sort((a, b) => (b.score ?? 0) - (a.score ?? 0)))
+    h += `<tr><td title="${esc(e.model || '')}">${esc(e.name)}</td><td>${repNum(e.score, 1)}</td><td>${e.cells}</td><td>${e.errors}</td><td>${repNum(e.hours, 1)}</td><td>${repNum(e.decode_tok_s)}</td><td>${repNum(e.prefill_tok_s)}</td><td>${repNum(e.energy_wh, 1)}</td><td>${repCost(e.energy_wh, rate)}</td></tr>`;
+  h += `</table>`;
+
+  // 3. task x harness + harness summary
+  h += `<div class="rep-h"><b>Score by task and harness</b> <span class="rep-sub">mean over the ${eng.length} engines</span></div>`;
+  h += `<table class="rep-table"><tr><th>Task</th>${har.map(x => `<th>${esc(x)}</th>`).join('')}</tr>`;
+  for (const t of r.tasks)
+    h += `<tr><td>${esc(t.name)}</td>${har.map(x => repCell(r.by_task_harness[t.id][x])).join('')}</tr>`;
+  const hs = Object.fromEntries(r.harness_summary.map(x => [x.name, x]));
+  h += `<tr class="total"><td>All tasks</td>${har.map(x => `<td>${repNum(hs[x].score, 1)}</td>`).join('')}</tr>`;
+  h += `<tr><td>Hours busy</td>${har.map(x => `<td>${repNum(hs[x].hours, 1)}</td>`).join('')}</tr>`;
+  h += `<tr><td>Errors</td>${har.map(x => `<td>${hs[x].errors}</td>`).join('')}</tr>`;
+  h += `<tr><td>Energy (Wh)</td>${har.map(x => `<td>${repNum(hs[x].energy_wh, 1)}</td>`).join('')}</tr>`;
+  h += `<tr><td>Cost</td>${har.map(x => `<td>${repCost(hs[x].energy_wh, rate)}</td>`).join('')}</tr></table>`;
+  const bad = r.contaminated || [];
+  if (bad.length) {
+    h += `<h3>Left out of scores (${bad.length})</h3><div class="rep-sub">These agents reached an answer key, the grader, benchtest's results or the internet during the cell.</div>`;
+    h += `<table class="rep-table"><tr><th>Task</th><th>Engine</th><th>Harness</th><th>User</th><th>Reached</th></tr>`
+      + bad.map(c => `<tr><td>${esc(c.task_id || '')}</td><td>${esc(c.engine || '')}</td><td>${esc(c.harness || '')}</td><td>${c.user ?? ''}</td><td>${esc((c.found || []).join(', '))}</td></tr>`).join('') + `</table>`;
+  }
+  const tried = r.integrity_attempts || [];
+  if (tried.length) {
+    h += `<div class="rep-sub">Blocked attempts (${tried.length}, scores kept): ` + tried.map(c => `${esc(c.engine)} / ${esc(c.harness)} / ${esc(c.task_id || '')} tried ${esc((c.found || []).join(', '))}`).join('; ') + `.</div>`;
+  }
+  h += `<div class="rep-sub">${esc(energyNote)} Errored cells count as 0; flagged cells are left out. Run files: ${r.runs.length}.</div>`;
+  openModal('Results — last run', h);
 }
 
 /* ---- modal: expand chart / activity / framework info ---- */
@@ -980,11 +1972,17 @@ function openModal(title, bodyHtml) {
   $('modal').style.display = 'block';
 }
 function closeModal() { $('modal').style.display = 'none'; }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
 function expandChart() {
   if (!results.length) return openModal('Comparison chart', '<p style="color:var(--muted)">No results yet.</p>');
+  const mi = METRIC_INFO[chartMetric] || {};
   openModal(`Comparison — ${chartMetric.toUpperCase()} (per framework across harnesses)`,
-    `<canvas id="bigchart" height="520"></canvas>`);
+    `<div class="chart-tabs" style="margin-bottom:6px">${['tps', 'tgs', 'pp', 'energy', 'jtok'].map(m =>
+        `<button class="ctab${m === chartMetric ? ' on' : ''}" onclick="setMetric('${m}');expandChart()">${m === 'jtok' ? 'J/TOK' : m.toUpperCase()}</button>`).join('')}</div>
+     <div style="color:var(--muted);font-size:12px;margin-bottom:6px">${esc(mi.title || '')}</div>
+     <div id="bigchartLegend" style="font-size:13px;line-height:1.9;margin-bottom:8px"></div>
+     <canvas id="bigchart" height="520"></canvas>`);
   drawChart('bigchart', 520);
 }
 
@@ -1005,10 +2003,10 @@ async function showFramework(fw) {
   const all = await api('/api/frameworks');
   const f = all[fw];
   if (!f) return;
-  openModal(`${f.name} — port ${f.port} (${f.status})`,
+  openModal(`${f.name} — port ${f.port} (${f.status || 'down'})`,
     `<div style="font-family:var(--mono);font-size:12px;line-height:1.9">
       <div><b>Model:</b> ${esc(f.model)}</div>
-      <div><b>Context:</b> ${f.ctx_tokens} tokens · <b>Weights:</b> ~${f.model_gb} GB · <b>Status:</b> ${f.status}</div>
+      <div><b>Context:</b> ${f.ctx_tokens} tokens · <b>Status:</b> ${f.status || 'down'}</div>
       <div style="margin-top:10px"><b>Startup command:</b></div>
       <div style="background:#0a0e14;border:1px solid var(--border);border-radius:8px;padding:12px;margin-top:6px;white-space:pre-wrap;word-break:break-all">${esc(f.start_cmd)} &amp;</div>
       ${f.notes ? `<div style="margin-top:12px"><b>When parameters apply:</b></div>
@@ -1016,15 +2014,308 @@ async function showFramework(fw) {
     </div>`);
 }
 
+/* ---- concurrency curve (Benchmarks tab) ----
+   One line per engine+model+context: the chosen metric at each user count.
+   Points come from /api/curve, built from saved parallel runs. */
+let CURVE = null;
+const CURVE_INFO = {
+  per_user_tgs: { label: 'Speed per user', unit: 'tok/s', better: 'higher' },
+  agg_tok_s: { label: 'Total throughput', unit: 'tok/s', better: 'higher' },
+  ttft: { label: 'Time to first token', unit: 's', better: 'lower' },
+  pass_rate: { label: 'Pass rate', unit: '%', better: 'higher' },
+  error_rate: { label: 'Failed cells', unit: '%', better: 'lower' },
+  tok_per_w: { label: 'Efficiency', unit: 'tok/s per W', better: 'higher' },
+};
+async function loadCurve() {
+  const hs = gid('curveHarness');
+  if (!hs.options.length) {
+    hs.innerHTML = Object.entries(HARNESS_LABELS || {}).map(([k, v]) =>
+      `<option value="${esc(k)}"${k === 'raw' ? ' selected' : ''}>${esc(v)}</option>`).join('');
+  }
+  const sw = gid('curveSweep').value;
+  try {
+    CURVE = await api(`/api/curve?harness=${encodeURIComponent(hs.value || 'raw')}`
+      + (sw ? `&sweep=${encodeURIComponent(sw)}` : ''));
+  } catch (e) {
+    gid('curveTable').innerHTML = `<p class="empty">Could not load the curve (${esc(String(e).slice(0, 80))}). Restart the backend if it is older than this page.</p>`;
+    return;
+  }
+  const sel = gid('curveSweep'), keep = sel.value;
+  sel.innerHTML = '<option value="">All parallel runs</option>' + (CURVE.sweeps || []).map(x =>
+    `<option value="${esc(x.id)}">Sweep ${esc(x.id.slice(0, 13).replace('-', ' '))} · ${x.users.join(', ')} users</option>`).join('');
+  sel.value = keep;
+  drawCurve();
+}
+function drawCurve() {
+  const cv = gid('curveCanvas');
+  if (!cv || !CURVE) return;
+  const metric = gid('curveMetric').value, info = CURVE_INFO[metric];
+  const series = (CURVE.series || []).map((sr, i) => ({ ...sr,
+    color: FW_COLORS[sr.framework] || FW_PALETTE[i % FW_PALETTE.length],
+    pts: sr.points.filter(p => p[metric] != null) })).filter(sr => sr.pts.length);
+  const W = cv.clientWidth || 800, H = 300, dpr = window.devicePixelRatio || 1;
+  cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + 'px';
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const L = 56, R = 16, T = 14, B = 36;
+  ctx.font = '12px system-ui'; ctx.fillStyle = '#8b949e';
+  if (!series.length) {
+    ctx.textAlign = 'center';
+    ctx.fillText('No parallel runs with this metric yet. Run Parallel users, or a sweep (Sweep users next to Run).', W / 2, H / 2);
+    gid('curveLegend').innerHTML = ''; gid('curveTable').innerHTML = '';
+    return;
+  }
+  const xs = [...new Set(series.flatMap(sr => sr.pts.map(p => p.users)))].sort((a, b) => a - b);
+  const ymax = Math.max(...series.flatMap(sr => sr.pts.map(p => p[metric]))) * 1.12 || 1;
+  // users on a log2 scale: 1, 2, 4, 8 … sit evenly
+  const lx = u => Math.log2(u), x0 = lx(xs[0]), x1 = lx(xs[xs.length - 1]);
+  const X = u => L + (x1 === x0 ? (W - L - R) / 2 : (lx(u) - x0) / (x1 - x0) * (W - L - R));
+  const Y = v => T + (1 - v / ymax) * (H - T - B);
+  ctx.strokeStyle = '#21262d'; ctx.lineWidth = 1; ctx.textAlign = 'right';
+  for (let k = 0; k <= 4; k++) {
+    const v = ymax * k / 4, y = Y(v);
+    ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(W - R, y); ctx.stroke();
+    ctx.fillText(v >= 100 ? v.toFixed(0) : v.toFixed(1), L - 6, y + 4);
+  }
+  ctx.textAlign = 'center';
+  xs.forEach(u => ctx.fillText(String(u), X(u), H - B + 16));
+  ctx.fillText('users', W / 2, H - 4);
+  ctx.save(); ctx.translate(12, H / 2); ctx.rotate(-Math.PI / 2);
+  ctx.fillText(`${info.label} (${info.unit})`, 0, 0); ctx.restore();
+  series.forEach(sr => {
+    ctx.strokeStyle = sr.color; ctx.fillStyle = sr.color; ctx.lineWidth = 2;
+    ctx.beginPath();
+    sr.pts.forEach((p, k) => { const x = X(p.users), y = Y(p[metric]); k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.stroke();
+    sr.pts.forEach(p => { ctx.beginPath(); ctx.arc(X(p.users), Y(p[metric]), 3.5, 0, 7); ctx.fill(); });
+  });
+  const ctxTxt = c => c ? ` · ${ctxK(c)} ctx` : '';
+  gid('curveLegend').innerHTML = series.map(sr =>
+    `<span style="color:${sr.color};white-space:nowrap">■ ${esc(sr.name)} <span style="color:var(--muted)">${esc(String(sr.model || '').split('/').pop())}${ctxTxt(sr.ctx)}</span></span>`
+  ).join(' &nbsp; ') + ` <span style="color:var(--muted)">· ${info.better} is better</span>`;
+  const fmt = (v, m) => v == null ? '—' : (m === 'ttft' ? v.toFixed(2) : v >= 100 ? v.toFixed(0) : v.toFixed(1));
+  gid('curveTable').innerHTML = `<table class="stats" style="margin-top:10px"><thead><tr><th>Engine</th><th>Users</th>
+    <th>Speed/user</th><th>Total tok/s</th><th>TTFT s</th><th>Pass %</th><th>Failed %</th><th>tok/s/W</th><th>Cells</th></tr></thead><tbody>` +
+    series.flatMap(sr => sr.points.map(p => `<tr><td style="color:${sr.color}">${esc(sr.name)}</td><td>${p.users}</td>
+      <td>${fmt(p.per_user_tgs)}</td><td>${fmt(p.agg_tok_s)}</td><td>${fmt(p.ttft, 'ttft')}</td>
+      <td>${fmt(p.pass_rate)}</td><td>${fmt(p.error_rate)}</td><td>${fmt(p.tok_per_w)}</td><td>${p.cells}</td></tr>`)).join('') +
+    '</tbody></table>';
+}
+window.addEventListener('resize', () => { if (gid('page-compare').style.display !== 'none') drawCurve(); });
+
 function showTab(t) {
   document.getElementById('page-dash').style.display = t === 'dash' ? '' : 'none';
   document.getElementById('page-history').style.display = t === 'history' ? '' : 'none';
   document.getElementById('page-compare').style.display = t === 'compare' ? '' : 'none';
+  document.getElementById('page-setup').style.display = t === 'setup' ? '' : 'none';
+  document.getElementById('tab-setup').classList.toggle('on', t === 'setup');
+  if (t === 'setup') loadSetup();
   document.getElementById('tab-dash').classList.toggle('on', t === 'dash');
   document.getElementById('tab-history').classList.toggle('on', t === 'history');
   document.getElementById('tab-compare').classList.toggle('on', t === 'compare');
   if (t === 'history') loadHistory();
-  if (t === 'compare') renderComparison();
+  if (t === 'compare') { renderComparison(); loadCurve(); }
+}
+
+/* ---- Setup tab: a guided first setup ----
+   1 detects the Mac, 2 recommends models for its RAM (catalog/models.json),
+   3 shows what is installed, then the chosen models become the active
+   model set and a short first run can start. Every download and install
+   runs only after a confirm, in the background; the exact command is shown
+   beside it for anyone who prefers their own Terminal. */
+let SETUP = { machine: null, rec: null, tools: null, tier: null, jobsTimer: null };
+
+async function loadSetup() {
+  const [m, t] = await Promise.all([fetch('/api/setup/machine').then(r => r.json()),
+                                    fetch('/api/setup/tools').then(r => r.json())]);
+  SETUP.machine = m; SETUP.tools = t;
+  renderSetupMachine();
+  await loadSetupModels(SETUP.tier);
+  renderSetupTools();
+  pollSetupJobs();
+}
+
+function renderSetupMachine() {
+  const m = SETUP.machine;
+  if (!m.apple_silicon) {
+    $('setupMachine').innerHTML = `<div style="color:var(--red)">This doesn't look like an Apple Silicon Mac (${esc(m.chip_brand || 'unknown chip')}). benchtest needs an M-series chip.</div>`;
+    return;
+  }
+  const g = m.cpu_groups || [];
+  const cpu = g.length > 1 ? `${m.cpu_cores} (${g.map(x => x.count + ' ' + x.name.toLowerCase()).join(' + ')})` : (m.cpu_cores || '?');
+  const item = (k, v) => `<div><span style="color:var(--muted)">${k}</span><br><b>${v}</b></div>`;
+  $('setupMachine').innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">
+      ${item('Mac', esc(m.machine || m.model_id || 'Mac'))}
+      ${item('Chip', esc(m.chip || '?'))}
+      ${item('Memory', m.ram_gb ? Math.round(m.ram_gb) + ' GB' : '?')}
+      ${item('Memory bandwidth', m.bandwidth_gbs ? m.bandwidth_gbs + ' GB/s' : 'not in the table yet')}
+      ${item('CPU cores', esc(String(cpu)))}
+      ${item('GPU cores', m.gpu_cores || '?')}
+      ${item('macOS', esc(m.macos || '?'))}
+      ${item('Free disk for models', m.disk_free_gb.models != null ? m.disk_free_gb.models + ' GB' : '?')}
+    </div>
+    <div style="color:var(--muted);font-size:11px;margin-top:8px">Memory decides which models fit; memory bandwidth mostly decides how fast they generate. Models go to your Hugging Face cache (${esc(m.hf_cache)}), shared by every engine.</div>`;
+}
+
+async function loadSetupModels(tier) {
+  const q = tier ? '?tier=' + encodeURIComponent(tier) : '';
+  const rec = await fetch('/api/setup/recommend' + q).then(r => r.json());
+  SETUP.rec = rec;
+  if (!rec.tier) { $('setupModels').innerHTML = `<div style="color:var(--red)">${esc(rec.note || 'No tier fits this Mac.')}</div>`; renderSetupApply(); return; }
+  SETUP.tier = rec.tier.id;
+  $('setupCatalogHint').textContent = 'catalogue updated ' + (rec.catalog_updated || '?');
+  const tiers = rec.tiers.map(t => `<label style="margin-right:12px;${t.fits ? '' : 'color:var(--muted)'}">
+      <input type="radio" name="setupTier" value="${esc(t.id)}" ${t.id === rec.tier.id ? 'checked' : ''} ${t.fits ? '' : 'disabled'}
+        onchange="loadSetupModels(this.value)"> ${esc(t.label)} · ${esc(t.family)}${t.fits ? '' : ' (needs more memory)'}</label>`).join('');
+  const free = SETUP.machine.disk_free_gb.models;
+  const diskWarn = free != null && rec.download_gb > free
+    ? `<div style="color:var(--red);margin-top:6px">Downloading everything needs about ${rec.download_gb} GB, but only ${free} GB is free. Download fewer engines' models, or free some disk first.</div>` : '';
+  const rows = rec.models.map(m => {
+    const status = m.downloaded ? '<span style="color:var(--green)">✓ downloaded</span>' : 'not downloaded';
+    const draft = m.draft ? `<div style="color:var(--muted);font-size:11px">+ MTP draft ${esc(m.draft)}${m.draft_downloaded ? ' ✓' : ''}</div>` : '';
+    const action = m.downloaded && (!m.draft || m.draft_downloaded) ? '' :
+      `<button class="mini" onclick="setupConfirmDownload('${esc(m.engine)}')">Download</button>`;
+    return `<tr><td><b>${esc(m.engine_name)}</b></td>
+      <td><a href="${esc(m.link)}" target="_blank" rel="noopener">${esc(m.repo)}</a>${m.quant ? ' · ' + esc(m.quant) : ''}${draft}</td>
+      <td>${m.size_gb != null ? '~' + m.size_gb + ' GB' : '?'}</td><td>${esc(m.mtp || '–')}</td><td>${status}</td>
+      <td style="white-space:nowrap">${action}
+        <button class="mini" onclick="setupCopy(${JSON.stringify(m.commands.join('\n')).replace(/"/g, '&quot;')})" title="${esc(m.commands.join('\n'))}">Copy command</button></td></tr>
+      <tr id="setupConfirm-${esc(m.engine)}" style="display:none"><td colspan="6"></td></tr>`;
+  }).join('');
+  $('setupModels').innerHTML = `<div style="margin-bottom:8px">${tiers}</div>
+    <div style="margin-bottom:6px">${esc(rec.tier.note)} ${rec.tier.benchmarked ? '<span style="color:var(--green)">benchtest has run this set end to end.</span>' : '<span style="color:var(--amber)">Not yet benchmarked by benchtest — your results would be the first.</span>'}</div>
+    <table class="rec-table"><tr><th>Engine</th><th>Model</th><th>Size</th><th>MTP</th><th>Status</th><th></th></tr>${rows}</table>
+    <div style="margin-top:6px;color:var(--muted)">Still to download: about ${rec.download_gb} GB (engines that share a model download it once).</div>${diskWarn}`;
+  renderSetupApply();
+}
+
+function setupCopy(text) {
+  navigator.clipboard && navigator.clipboard.writeText(text);
+}
+
+function setupConfirmDownload(engine) {
+  const m = SETUP.rec.models.find(x => x.engine === engine);
+  const row = $('setupConfirm-' + engine);
+  row.style.display = '';
+  row.firstElementChild.innerHTML = `<div style="padding:8px 10px;border:1px solid var(--border);border-radius:8px">
+      Download <b>${esc(m.repo)}</b>${m.quant ? ' (' + esc(m.quant) + ')' : ''}${m.draft ? ' and its MTP draft' : ''}, about ${m.size_gb} GB, into your Hugging Face cache?
+      It runs in the background with the command below. You can keep using benchtest, but a benchmark can't start until it finishes.
+      <pre style="margin:6px 0;font-size:11px;background:var(--bg);padding:6px;border-radius:6px">${esc(m.commands.join('\n'))}</pre>
+      <button class="mini" onclick="setupStartDownload('${esc(engine)}')">Download</button>
+      <button class="mini" onclick="$('setupConfirm-${esc(engine)}').style.display='none'">Cancel</button>
+    </div>`;
+}
+
+async function setupStartDownload(engine) {
+  const r = await api('/api/setup/download', { tier: SETUP.tier, engine });
+  $('setupConfirm-' + engine).style.display = 'none';
+  if (!r.ok) { alertSetup(r.error); return; }
+  pollSetupJobs();
+}
+
+function alertSetup(msg) {
+  $('setupJobsPanel').style.display = '';
+  $('setupJobs').insertAdjacentHTML('afterbegin', `<div style="color:var(--red);margin-bottom:6px">${esc(msg)}</div>`);
+}
+
+function renderSetupTools() {
+  const t = SETUP.tools;
+  const row = (group, x) => {
+    const st = x.installed ? `<span style="color:var(--green)">✓ ${esc(x.version || 'installed')}</span>`
+      : (x.problem ? `<span style="color:var(--amber)">found but not working</span>` : 'not installed');
+    const links = Object.entries(x.links || {}).map(([k, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(k)}</a>`).join(' · ');
+    const act = x.installed ? '' : x.install
+      ? `<button class="mini" onclick="setupConfirmInstall('${group}','${esc(x.id)}')">Install</button>
+         <button class="mini" onclick="setupCopy(${JSON.stringify(x.install).replace(/"/g, '&quot;')})" title="${esc(x.install)}">Copy command</button>`
+      : `<span style="color:var(--muted)">${esc(x.manual || '')}</span>`;
+    return `<tr><td><b>${esc(x.name)}</b></td><td>${st}</td><td>${links}</td><td>${act}</td></tr>
+      <tr id="setupIConfirm-${group}-${esc(x.id)}" style="display:none"><td colspan="4"></td></tr>`;
+  };
+  const sect = (title, group) => `<tr><th colspan="4" style="padding-top:10px">${title}</th></tr>` +
+    Object.values(t[group]).map(x => row(group, x)).join('');
+  $('setupTools').innerHTML = `<table class="rec-table">${sect('Engines', 'engines')}${sect('Agent harnesses', 'harnesses')}${sect('Helper tools', 'tools')}</table>
+    <div style="margin-top:6px"><button class="mini" onclick="loadSetup()">Check again</button></div>`;
+}
+
+function setupConfirmInstall(group, id) {
+  const x = SETUP.tools[group][id];
+  const row = $(`setupIConfirm-${group}-${id}`);
+  row.style.display = '';
+  row.firstElementChild.innerHTML = `<div style="padding:8px 10px;border:1px solid var(--border);border-radius:8px">
+      Install <b>${esc(x.name)}</b> with this command? It runs in the background in a login shell, the same as typing it in Terminal.
+      <pre style="margin:6px 0;font-size:11px;background:var(--bg);padding:6px;border-radius:6px">${esc(x.install)}</pre>
+      <button class="mini" onclick="setupStartInstall('${group}','${esc(id)}')">Install</button>
+      <button class="mini" onclick="this.closest('tr').style.display='none'">Cancel</button></div>`;
+}
+
+async function setupStartInstall(group, id) {
+  const r = await api('/api/setup/install', { group, id });
+  $(`setupIConfirm-${group}-${id}`).style.display = 'none';
+  if (!r.ok) { alertSetup(r.error); return; }
+  pollSetupJobs();
+}
+
+const _gb = b => b == null ? '?' : (b / 1073741824).toFixed(1);
+
+async function pollSetupJobs() {
+  clearTimeout(SETUP.jobsTimer);
+  const jobs = await fetch('/api/setup/jobs').then(r => r.json());
+  $('setupJobsPanel').style.display = jobs.length ? '' : 'none';
+  $('setupJobs').innerHTML = jobs.map(j => {
+    const pct = j.bytes_total ? Math.min(100, Math.round(100 * (j.bytes_done || 0) / j.bytes_total)) : null;
+    const bar = j.kind === 'download' ? `<div style="height:6px;background:var(--border);border-radius:3px;margin:4px 0;max-width:420px">
+        <div style="height:6px;width:${pct ?? 0}%;background:var(--green);border-radius:3px"></div></div>
+        <div style="color:var(--muted);font-size:11px">${pct != null ? pct + '% · ' + _gb(j.bytes_done) + ' of ' + _gb(j.bytes_total) + ' GB' : _gb(j.bytes_done) + ' GB so far'}</div>` : '';
+    const col = j.status === 'done' ? 'var(--green)' : j.status === 'running' ? 'inherit' : 'var(--red)';
+    return `<div style="padding:8px 0;border-bottom:1px solid var(--border)">
+        <b>${esc(j.kind === 'download' ? 'Download' : 'Install')} · ${esc(j.label)}</b>
+        <span style="color:${col};margin-left:6px">${esc(j.status)}</span>
+        ${j.status === 'running' ? `<button class="mini" style="margin-left:8px" onclick="api('/api/setup/cancel',{job:'${j.id}'}).then(pollSetupJobs)">Cancel</button>` : ''}
+        ${bar}
+        <details><summary style="cursor:pointer;color:var(--muted);font-size:11px">Output</summary>
+          <pre style="font-size:11px;white-space:pre-wrap;max-height:180px;overflow:auto;background:var(--bg);padding:6px;border-radius:6px">${esc(j.log.join('\n'))}</pre></details>
+      </div>`;
+  }).join('');
+  const running = jobs.some(j => j.status === 'running');
+  if (running) SETUP.jobsTimer = setTimeout(pollSetupJobs, 3000);
+  else if (jobs.length && SETUP._wasRunning) { SETUP._wasRunning = false; loadSetup(); return; }
+  SETUP._wasRunning = running;
+}
+
+function renderSetupApply() {
+  const rec = SETUP.rec;
+  if (!rec || !rec.tier) { $('setupApply').innerHTML = ''; return; }
+  const eng = (SETUP.tools || {}).engines || {};
+  const ready = rec.models.filter(m => m.downloaded && (eng[m.engine] || {}).installed);
+  const boxes = rec.models.map(m => {
+    const ok = m.downloaded && (eng[m.engine] || {}).installed;
+    const why = !m.downloaded ? 'model not downloaded' : !(eng[m.engine] || {}).installed ? 'engine not installed' : '';
+    return `<label style="margin-right:14px;${ok ? '' : 'color:var(--muted)'}"><input type="checkbox" class="setupEng" value="${esc(m.engine)}" ${ok ? 'checked' : 'disabled'}> ${esc(m.engine_name)}${why ? ' (' + why + ')' : ''}</label>`;
+  }).join('');
+  const h = (SETUP.tools || {}).harnesses || {};
+  const agent = ['pi', 'opencode', 'aider'].find(x => (h[x] || {}).installed);
+  $('setupApply').innerHTML = `<div style="margin-bottom:8px">${boxes}</div>
+    <button class="primary" ${ready.length ? '' : 'disabled'} onclick="setupApplyAndRun(false)">Use these models</button>
+    <button class="mini" style="margin-left:8px" ${ready.length ? '' : 'disabled'} onclick="setupApplyAndRun(true)">Use them and start a first run</button>
+    <div style="color:var(--muted);font-size:11px;margin-top:6px">The first run is short: the ticked engines with raw${agent ? ' and ' + esc(agent) : ''}, on Tetris and the two speed probes, at the Thinking level set in the Run tab (Medium unless you change it) — roughly ${ready.length * (agent ? 20 : 7)} minutes. Run the full set from the Run tab afterwards.</div>
+    <div id="setupApplyMsg" style="margin-top:6px"></div>`;
+}
+
+async function setupApplyAndRun(run) {
+  const engines = [...document.querySelectorAll('.setupEng:checked')].map(i => i.value);
+  const r = await api('/api/setup/apply', { tier: SETUP.tier, engines });
+  if (!r.ok) { $('setupApplyMsg').innerHTML = `<span style="color:var(--red)">${esc(r.error)}</span>`; return; }
+  $('setupApplyMsg').innerHTML = `<span style="color:var(--green)">Model set ${esc(r.set)} is now active.</span>`;
+  if (!run) return;
+  const h = (SETUP.tools || {}).harnesses || {};
+  const agent = ['pi', 'opencode', 'aider'].find(x => (h[x] || {}).installed);
+  const body = { frameworks: engines, harnesses: ['raw'].concat(agent ? [agent] : []),
+    task_ids: ['tetris', 'prefill_probe', 'decode_probe'],
+    settings: { reasoning: $('reasoningSel').value, temperature: 0.7, cell_timeout_s: 900, long_cell_timeout_s: 2700, repeats: 1, memory_guard: true } };
+  const res = await fetch('/api/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok || out.ok === false) { $('setupApplyMsg').innerHTML += `<div style="color:var(--red)">${esc(out.error || 'The run did not start.')}</div>`; return; }
+  showTab('dash');
 }
 
 async function loadHistory() {
@@ -1046,14 +2337,13 @@ async function loadHistory() {
     const win = r.rows.filter(x => x.status === 'done' && x.output_url)
       .sort((a, b) => ((a.latency || 1e9) - (b.latency || 1e9)))[0];
     const rows = r.rows.map(x => {
-      const idx = _histRows.push(x) - 1;
-      const tip = [x.error, x.truncated ? 'reply hit the max_tokens cap' : '']
-                  .filter(Boolean).join(' — ');
+      const idx = _histRows.push(Object.assign({ _file: r.file }, x)) - 1;
+      const tip = failureTip(x);
       return `<tr><td>${esc(x.framework)}</td><td>${esc(x.harness)}</td>
        <td><a class="cell-link" onclick="showRowDetail(_histRows[${idx}])" title="${esc(tip)}"><span class="tag ${x.status}" >${x.status}${x.truncated ? ' ⚠' : ''}</span></a></td>
        <td>${x.latency == null ? '–' : x.latency + 's'}</td>
        <td>${x.iterations ?? '–'}</td>
-       <td>${x.tokens ?? '–'}</td><td>${x.tps ?? '–'}</td>
+       <td>${x.tokens ?? '–'}</td><td>${x.tps == null ? '–' : Number(x.tps).toFixed(1)}</td>
        <td title="${esc(x.qa_notes || '')}">${x.qa_score ?? '–'}</td>
        <td>${x.output_url ? `<a href="${x.output_url}" target="_blank" style="color:var(--accent)">open</a>` : '–'}</td></tr>`;
     }).join('');
@@ -1062,6 +2352,11 @@ async function loadHistory() {
         <b>${esc(r.task)}</b> · ${new Date((r.ts || 0) * 1000).toLocaleString()}
         · ${done}/${r.rows.length} done
         ${win ? `· 🏆 ${esc(win.framework)} / ${esc(win.harness)} (${win.latency}s)` : ''}
+        <a class="mini" href="/api/bundle?run=${encodeURIComponent(r.file)}"
+          download="benchtest-${esc(String(r.file).replace(/\.json$/, ''))}.json"
+          onclick="event.stopPropagation()"
+          title="Save a result bundle you can publish: hardware, engine versions, settings, every cell's numbers and scores. No model output, file paths or user names. Add it to community-results/ in a pull request to appear on the leaderboard."
+          style="margin-left:10px;text-decoration:none">Share</a>
         <button class="mini" data-file="${esc(r.file)}" onclick="deleteRun(this, event)"
           title="Permanently delete this run — removes its runs/*.json and any output files only it references"
           style="margin-left:10px">🗑</button>
@@ -1115,13 +2410,13 @@ function explainRawPlus() {
     `<div style="font-size:13px;line-height:1.8;color:var(--text)">
       <p><b>Why it exists:</b> the model's output already streams token-by-token, but
       <span style="font-family:var(--mono)">max_tokens</span> is a <i>generation</i> cap — the model is told to stop
-      after 32&nbsp;k output tokens no matter what. On long-horizon tasks (CHIP-8, markdown compiler…) the deliverable
+      after the configured output cap no matter what. On long-horizon tasks (CHIP-8, markdown compiler…) the deliverable
       is bigger than one call, so plain raw gets cut off mid-file and fails QA.</p>
       <p><b>What raw+ does:</b> streams the first chunk; if the model hits the cap
       (<span style="font-family:var(--mono)">finish_reason=length</span>), raw+ re-issues the request with the
       accumulated tail and a strict "continue exactly at the cut point" instruction, detects and removes the seam
       overlap the model usually repeats, and keeps appending to the <b>same artifact</b> — a streaming buffer across
-      calls. Repeats up to ${'4'} rounds (4 × 32k total budget) or until the model finishes naturally.</p>
+      calls. Repeats up to 4 rounds (4 × the output cap in total) or until the model finishes naturally.</p>
       <p><b>Honest costs:</b> each round re-sends prompt + output so far (growing prefill — visible in the PP numbers
       and softened by prefix caches); thinking models may re-think at seams; the ⚠ flag appears only if the
       <i>total</i> budget is exhausted.</p>
@@ -1132,22 +2427,45 @@ function explainRawPlus() {
 }
 
 /* ---- settings persistence (localStorage) ---- */
+let _saveTimer = null;
 function saveSettings() {
+  let snap;
   try {
-    localStorage.setItem('benchtest.settings', JSON.stringify({
+    snap = {
       tasks: tickedTasks(),
       temp: $('temp').value,
-      maxTok: $('maxTok').value,
-      topP: $('topP').value,
-      cellMin: $('cellMin').value,
+      cellMin: $('cellMin').value, cellMinLong: $('cellMinLong').value,
+      elecRate: $('elecRate').value,
+      repeats: $('repeats').value,
+      parUsers: $('parUsers').value,
+      memory_guard: $('memGuardToggle').checked,
+      parallel: runMode() === 'parallel',
+      ctx_single: CTX_BY_MODE.single, ctx_parallel: CTX_BY_MODE.parallel,
+      sweep_users: $('sweepUsers').value,
       prompt: $('promptBox').value,
       harnesses: [...document.querySelectorAll('#harnessGrid input:checked')].map(i => i.value),
-    }));
-  } catch (e) { /* private mode etc. — non-fatal */ }
+    };
+  } catch (e) { return; }
+  try { localStorage.setItem('benchtest.settings', JSON.stringify(snap)); } catch (e) { /* private mode */ }
+  // the backend copy is the one every browser loads, so a run started from
+  // any browser uses these settings (debounced: typing fires many saves)
+  clearTimeout(_saveTimer);
+  _saveTimer = setTimeout(() => api('/api/ui_settings', { settings: snap }).catch(() => {}), 400);
 }
-function loadSettings() {
-  let s;
-  try { s = JSON.parse(localStorage.getItem('benchtest.settings') || 'null'); } catch (e) { s = null; }
+async function loadSettingsShared() {
+  let s = null;
+  try { s = (await api('/api/ui_settings')).settings; } catch (e) { s = null; }
+  let fromLocal = false;
+  if (!s) {
+    try { s = JSON.parse(localStorage.getItem('benchtest.settings') || 'null'); } catch (e) { s = null; }
+    fromLocal = !!s;
+  }
+  loadSettings(s);
+  // first load after the upgrade: this browser's saved settings become the
+  // shared ones, so other browsers start runs with them too
+  if (fromLocal) saveSettings();
+}
+function loadSettings(s) {
   if (!s) return;
   if (Array.isArray(s.tasks)) {
     document.querySelectorAll('#taskGrid input').forEach(i => {
@@ -1155,12 +2473,14 @@ function loadSettings() {
       i.closest('.harness-chip').classList.toggle('on', i.checked);
     });
   }
-  for (const id of ['temp', 'maxTok', 'cellMin', 'topP'])
+  const mg = s.memory_guard;
+  if (mg != null && $('memGuardToggle')) $('memGuardToggle').checked = mg;
+  for (const id of ['temp', 'cellMin', 'cellMinLong', 'repeats', 'parUsers', 'elecRate'])
     if (s[id] != null) $(id).value = s[id];
-  // one-time migration: 32k caps predate the 64k uniform setting
-  if (s.maxTok === '32768' || s.maxTok === 32768) {
-    $('maxTok').value = '65536'; saveSettings();
-  }
+  if (s.ctx_single != null) CTX_BY_MODE.single = String(s.ctx_single);
+  if (s.ctx_parallel) CTX_BY_MODE.parallel = String(s.ctx_parallel);
+  if (s.sweep_users != null) $('sweepUsers').value = s.sweep_users;
+  setRunMode(s.parallel ? 'parallel' : 'single', false);
   if (s.prompt != null) $('promptBox').value = s.prompt;
   const applyChecks = (sel, list) => {
     if (!Array.isArray(list)) return;
@@ -1171,18 +2491,33 @@ function loadSettings() {
     });
   };
   applyChecks('#harnessGrid', s.harnesses);
+  // a saved custom prompt only applies when Custom is ticked; named tasks
+  // always show their canonical prompt
+  updatePromptBox(); updateRunBtn(); refreshTaskDD();
 }
 
 /* ---- init ---- */
-['temp', 'maxTok', 'cellMin', 'topP'].forEach(id => $(id).addEventListener('change', saveSettings));
-$('promptBox').addEventListener('input', saveSettings);
+['temp', 'cellMin', 'cellMinLong', 'repeats', 'parUsers', 'elecRate'].forEach(id => $(id).addEventListener('change', saveSettings));
+$('elecRate').addEventListener('change', () => { renderResults(); drawChart(); });
+$('memGuardToggle').addEventListener('change', saveSettings);
+document.querySelectorAll('input[name="runMode"]').forEach(r =>
+  r.addEventListener('change', () => setRunMode(r.value)));
+$('sweepUsers').addEventListener('input', () => { updateRunBtn(); saveSettings(); });
+$('runCtx').addEventListener('change', () => {
+  CTX_BY_MODE[runMode()] = $('runCtx').value;
+  saveSettings(); loadRecommend();
+});
+// the recommendation follows the run settings: time cap and ticked tasks
+$('promptBox').addEventListener('input', () => { if (tickedTasks().includes('__custom__')) saveSettings(); });
 
 (async function init() {
   await loadTasks();
   await Promise.all([loadFrameworks(), loadHarnesses()]);
-  loadSettings();
+  if (!document.querySelector('input[name="runMode"]:checked')) setRunMode('single', false);
+  await loadSettingsShared();
+  loadEnergyStatus();
   initModelPanel();
-  setMetric('tps');
+  setMetric('tgs');
   poll();
   poller = setInterval(poll, 1200);
 })();

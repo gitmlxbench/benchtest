@@ -1,0 +1,29 @@
+hart 0.2.0 · run 20261122-090120-929d · Jundot--Qwen3.8-Flash-Next-oQ4e-mtp @ http://127.0.0.1:7001/v1
+[connection] → connecting to the backend and probing capabilities …
+[connection] call 1 · 61→37 tok · 19.1 tok/s · ttft 0.608s · ctx 0.0%
+[connection] ✓ backend ready — model Jundot--Qwen3.8-Flash-Next-oQ4e-mtp (probe: json ok, ttft 0.608s)
+[planning] → planning the work with the model …
+⏳ model call in flight — 45s, 131 tok streamed (backend)
+⏳ model call in flight — 105s, 495 tok streamed (backend)
+⏳ model call in flight — 165s, 826 tok streamed (backend)
+⏳ model call in flight — 225s, 1216 tok streamed (backend)
+[planning] call 2 · 4058→3443 tok · 14.7 tok/s · ttft 5.392s · ctx 1.5%
+[planning] plan (1 steps):
+  1. Answer all 40 MMLU questions → answers.txt
+[planning] ✓ plan: 1 steps
+[building] → building — writing files, running checks, fixing issues …
+⏳ model call in flight — 45s, 306 tok streamed (backend)
+[building] call 3 · 3921→2827 tok · 40.7 tok/s · ttft 3.313s · ctx 1.5%
+[building] ✓ oneshot build complete (answers.txt)
+[validating] → validating: deterministic checks + goal-fit review …
+[validating] call 4 · 4360→1584 tok · 86.5 tok/s · ttft 2.808s · ctx 1.7%
+[validating] ✓ validation verdict: pass
+[summary] → writing the final report …
+[summary] ✓ summary written (fast path)
+
+hart done
+  artifacts: answers.txt
+  tokens: 7891 · tps: 23.7 · calls: 4 · latency: 335.78s
+  report: /Users/darthvader/Documents/benchtest/work/omlx-hart-485640dd/REPORT.md
+  metrics: /Users/darthvader/Documents/benchtest/work/omlx-hart-485640dd/hart-metrics.json
+HART_RESULT {"peak_ctx_fill_pct": 1.7, "est_gbps_avg": null, "framework": "http-127-0-0-1-7001-v1", "model": "Jundot--Qwen3.8-Flash-Next-oQ4e-mtp", "harness": "hart", "task": "MMLU: 40 multiple-choice questions across 40 subjects from the official test set", "status": "done", "latency": 335.78, "tokens": 7891, "calls": 4, "tps": 23.7, "output_url": "answers.txt", "qa_func": null, "qa_qual": null, "usable": null, "truncated": false, "ttft": 0.608, "tgs": 19.1, "pp": 100.3, "prompt_tokens": 12400, "error": null, "artifacts": ["answers.txt"], "report": "REPORT.md", "run_id": "20261122-090120-929d", "workdir": "/Users/darthvader/Documents/benchtest/work/omlx-hart-485640dd"}

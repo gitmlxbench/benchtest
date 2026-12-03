@@ -1,0 +1,108 @@
+{
+ "tools": [
+  {
+   "name": "get_weather",
+   "description": "Get current weather for a city",
+   "parameters": {
+    "city": "string: city name",
+    "units": "string: 'c' or 'f' (optional, default 'c')"
+   }
+  },
+  {
+   "name": "book_flight",
+   "description": "Book a flight",
+   "parameters": {
+    "from": "string: IATA code",
+    "to": "string: IATA code",
+    "date": "string: YYYY-MM-DD",
+    "passengers": "integer: count, default 1"
+   }
+  },
+  {
+   "name": "send_email",
+   "description": "Send an email",
+   "parameters": {
+    "to": "string: address",
+    "subject": "string",
+    "body": "string"
+   }
+  },
+  {
+   "name": "stock_price",
+   "description": "Look up a stock price",
+   "parameters": {
+    "symbol": "string: ticker"
+   }
+  }
+ ],
+ "cases": [
+  {
+   "id": "bf-01",
+   "query": "What's the weather in Tokyo right now?",
+   "expect": {
+    "name": "get_weather",
+    "arguments": {
+     "city": "Tokyo"
+    }
+   }
+  },
+  {
+   "id": "bf-02",
+   "query": "Book 2 seats from SFO to JFK on March 3rd 2027.",
+   "expect": {
+    "name": "book_flight",
+    "arguments": {
+     "from": "SFO",
+     "to": "JFK",
+     "date": "2027-03-03",
+     "passengers": 2
+    }
+   }
+  },
+  {
+   "id": "bf-03",
+   "query": "Email ana@example.com with subject 'Hi' and body 'Lunch tomorrow?'",
+   "expect": {
+    "name": "send_email",
+    "arguments": {
+     "to": "ana@example.com",
+     "subject": "Hi",
+     "body": "Lunch tomorrow?"
+    }
+   }
+  },
+  {
+   "id": "bf-04",
+   "query": "How much is NVDA trading at?",
+   "expect": {
+    "name": "stock_price",
+    "arguments": {
+     "symbol": "NVDA"
+    }
+   }
+  },
+  {
+   "id": "bf-05",
+   "query": "Weather in Berlin, and please use Fahrenheit.",
+   "expect": {
+    "name": "get_weather",
+    "arguments": {
+     "city": "Berlin",
+     "units": "f"
+    }
+   }
+  },
+  {
+   "id": "bf-06",
+   "query": "Book one seat from LHR to CDG on 2027-11-30.",
+   "expect": {
+    "name": "book_flight",
+    "arguments": {
+     "from": "LHR",
+     "to": "CDG",
+     "date": "2027-11-30"
+    }
+   }
+  }
+ ]
+}

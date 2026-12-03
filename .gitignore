@@ -16,8 +16,11 @@ outputs/
 logs/
 # Scratch dirs for agent harness file artifacts.
 work/
+# Downloaded engine binaries (make llama-unsloth) — fetched, never committed.
+engines/
 # The live, machine-specific config (seeded from config.example.json).
-config.json
+# Anchored: fixture dirs carry their own config.json files.
+/config.json
 
 # --- OS / editor noise ---
 .DS_Store
@@ -26,8 +29,32 @@ Thumbs.db
 .idea/
 .vscode/
 
-# campaign backups (frozen copies live in results/)
-runs_qwen*/
+# local campaign state + backups
+runs_*/
+results/
 campaign.json
 hart/docs/
 .aider*
+*.bak
+
+# tooling caches / local venvs
+.ruff_cache/
+.pytest_cache/
+mcp/venv/
+node_modules/
+
+# backend instance lock (runtime)
+.benchtest.lock
+
+# Exercism upstream docs not used by the grader
+fixtures/exercism/*/.approaches/
+fixtures/exercism/*/.articles/
+# personal overnight automation
+scripts/parallel_chain.py
+
+# built leaderboard page (CI publishes it to GitHub Pages)
+site/
+
+# local staging + config backups
+_pending/
+config.json.bak*

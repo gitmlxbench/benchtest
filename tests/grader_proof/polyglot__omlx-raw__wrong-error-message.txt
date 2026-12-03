@@ -1,0 +1,32 @@
+
+
+```python
+def two_fer(name="you"):
+    return f"One for {name}, one for me."
+```
+
+```python
+def leap_year(year):
+    return year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
+```
+
+```python
+def convert(number):
+    result = ""
+    if number % 3 == 0:
+        result += "Pling"
+    if number % 5 == 0:
+        result += "Plang"
+    if number % 7 == 0:
+        result += "Plong"
+    if not result:
+        result = str(number)
+    return result
+```
+
+```python
+def distance(strand_a, strand_b):
+    if len(strand_a) != len(strand_b):
+        raise ValueError("strands must be of equal length")
+    return sum(a != b for a, b in zip(strand_a, strand_b))
+```

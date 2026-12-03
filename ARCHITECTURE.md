@@ -16,7 +16,7 @@ flowchart TB
 
     H["Harness<br/>raw · raw+ · pi · opencode · aider · hart"]
 
-    M[("Models on disk<br/>HF cache + MTPLX store")]
+    M[("Models on disk<br/>one HF cache for every engine")]
 
     R[("Run history<br/>runs/*.json")]
 
@@ -39,7 +39,7 @@ Read it top to bottom:
 3. For each selected **harness**, the backend runs the task. The harness (a raw HTTP
    call, or an agent CLI subprocess) sends the prompt to the framework's
    OpenAI-compatible `/chat/completions` endpoint.
-4. The framework **loads the model** from disk (HF cache, or the MTPLX store for MTPLX)
+4. The framework **loads the model** from disk (the shared Hugging Face cache; MTPLX falls back to its legacy store for un-migrated models)
    and generates the completion.
 5. The backend **saves** the finished run to `runs/*.json`.
 6. Results stream back to the **browser** live as each cell completes.
@@ -171,13 +171,13 @@ flowchart LR
 flowchart TB
     subgraph Sources
         L[Local HF cache<br/>scan ~/.cache/huggingface/hub]
-        M[MTPLX store<br/>scan ~/.mtplx/models]
+        M[legacy MTPLX store<br/>~/.mtplx/models, un-migrated only]
         S[Served /v1/models<br/>live, per framework]
     end
     L --> MG[merge + de-dup<br/>normalize_key: org/name == org--name]
     M --> MG
     S --> MG
-    MG --> TAG[tag by model_source<br/>hf → omlx/mlxvlm/mlxserve<br/>mtplx → mtplx]
+    MG --> TAG[tag by format<br/>MLX → omlx/mlxvlm/mlxserve<br/>MTPLX build → mtplx + MLX engines<br/>GGUF → llamacpp]
     TAG --> C[compatibility scoring]
     RAM[free RAM<br/>vm_stat / /proc/meminfo, 3s cache] --> C
     CTX[configured ctx_tokens] --> C
@@ -192,10 +192,12 @@ flowchart TB
   runs) is merged with the local HF cache **and** the MTPLX store. Served ids use
   `org--name`; cache ids use `org/name`; `normalize_key()` maps both to the same
   cache-dir key so they collapse.
-- **MTPLX has its own model store.** MTPLX models live in `~/.mtplx/models` (a different
-  format — MTP sidecar + runtime — not plain HF/MLX repos), so they're discovered
-  separately and tagged `model_source: "mtplx"`. The UI greys out MTPLX models for
-  non-MTPLX frameworks and vice-versa, based on each framework's `model_source`.
+- **One model folder.** Every engine reads the Hugging Face cache. MTPLX builds
+  (repos named `*MTPLX*`, or snapshots carrying `.mtplx-source.json`) are tagged for
+  MTPLX as well as the MLX engines; a snapshot migrated from MTPLX's old store
+  (`snapshots/mtplx-store/`, holding SSD-streamed extras such as the n-gram table) is
+  used by MTPLX only. The legacy `~/.mtplx/models` store is still read for models that
+  have not been migrated (`scripts/migrate_mtplx_to_hf_cache.py`).
 - **RAM fit** uses `size_gb × 1.25` (weights + KV cache + engine overhead) vs current
   free RAM. Free RAM is read from `vm_stat` (macOS) or `/proc/meminfo` (Linux) and
   cached for 3s (the UI polls every 1.2s).
