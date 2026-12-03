@@ -637,7 +637,19 @@ class TestMemoryGuardSwitch(unittest.TestCase):
         self.assertIn("_drain_memory(", serial)
 
 
-class TestResidentFilterAndDrain(unittest.TestCase):
+class _OnA128GBMac:
+    """The memory readings in these tests come from a 128 GB Mac. Whether a
+    baseline counts as polluted depends on the machine's RAM, so pin it —
+    a 7 GB CI runner would otherwise reject every reading."""
+
+    def setUp(self):
+        p = mock.patch.object(server, "_machine", lambda: {"total_gb": 128})
+        p.start()
+        self.addCleanup(p.stop)
+        super().setUp()
+
+
+class TestResidentFilterAndDrain(_OnA128GBMac, unittest.TestCase):
     """Poisoned baselines (previous engine still resident at sample time)
     must never reach the planner; drain must actually wait for release."""
 
@@ -860,7 +872,7 @@ class TestPlannerScalingAndPrealloc(unittest.TestCase):
         self.assertEqual(cap["max_users_set_ctx"], rec["max_users_agent"])
 
 
-class TestMeasuredResidentPrealloc(unittest.TestCase):
+class TestMeasuredResidentPrealloc(_OnA128GBMac, unittest.TestCase):
     def test_llamacpp_resident_excludes_reserved_kv(self):
         import tempfile, unittest.mock as mock
         run = {"parallel": {"users": 5, "ctx_per_user": 65536},
@@ -1007,7 +1019,7 @@ class TestFlashNextWarning(unittest.TestCase):
         self.assertFalse(w["omlx"], "measured offload -> no warning")
 
 
-class TestMeasuredResidentWeights(unittest.TestCase):
+class TestMeasuredResidentWeights(_OnA128GBMac, unittest.TestCase):
     """The planner prefers MEASURED RAM residency over disk size: Flash-Next
     is 100.3 GB on disk but ~72 GB resident with SSD offload."""
 
