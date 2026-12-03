@@ -49,14 +49,19 @@ restart:
 		http://127.0.0.1:$(PORT)/api/restart || echo "backend not reachable — make start"
 	@echo
 
+# run a test module: print the summary, and every failure in full when one fails
+UT = out=$$($(1) 2>&1); rc=$$?; \
+	if [ $$rc -ne 0 ]; then echo "$$out" | grep -E -A40 "^(ERROR|FAIL):"; fi; \
+	echo "$$out" | tail -3; exit $$rc
+
 check:
 	@$(PY) -m py_compile server.py discovery.py qa.py setup_wizard.py mcp/benchtest_mcp.py \
 		scripts/register_mcp.py scripts/prune_outputs.py scripts/model_inventory.py \
 		scripts/migrate_mtplx_to_hf_cache.py tests/mcp_monitor.py tests/test_pure.py tests/test_graders.py \
 		&& echo "syntax OK"
-	@set -o pipefail; $(PY) -m unittest tests.test_pure 2>&1 | tail -3
-	@set -o pipefail; BENCHTEST_NO_STARTUP=1 $(PY) -m unittest tests.03_test_review_regressions 2>&1 | tail -3
-	@set -o pipefail; $(PY) -m unittest tests.test_graders 2>&1 | tail -3
+	@$(call UT,$(PY) -m unittest tests.test_pure)
+	@$(call UT,BENCHTEST_NO_STARTUP=1 $(PY) -m unittest tests.03_test_review_regressions)
+	@$(call UT,$(PY) -m unittest tests.test_graders)
 
 # energy per token: allow this user to run ONLY /usr/bin/powermetrics as root
 # without a password (asks for your password once; `make energy-remove` undoes it)
