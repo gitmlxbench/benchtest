@@ -37,6 +37,10 @@ from v1 is required (v1 stays available as the `v1.0.0` tag). Full list:
 - **llama.cpp with native MTP**.
 - **One model folder for every engine** (the Hugging Face cache — MTPLX
   included).
+- **Energy per token** — whole-chip power (CPU + GPU + Neural Engine, via
+  macOS `powermetrics`) for every cell: joules per token, tok/s per watt,
+  watt-hours and the electricity cost of a run. Turn it on once with
+  `make energy-setup`.
 - A **memory-based capacity planner** that shows its formula.
 - A **Benchmarks** tab that compares engines, models and harnesses like for
   like across every saved run.
@@ -266,6 +270,7 @@ saved run data only. Nothing leaves your Mac.
 ## Documentation
 
 - **[RESULTS.md](RESULTS.md)** — the v2.0 baseline: Low vs Medium thinking, single-user vs 5 parallel users.
+- **[COMPARISONS.md](COMPARISONS.md)** — model-vs-model comparisons on the same Mac, tasks and harnesses (latest: Qwen4-35B-A3B vs Qwen3.8-Flash-Next).
 - **[CHANGELOG.md](CHANGELOG.md)** — everything new in v2 and every fix since.
 - **[SETUP.md](SETUP.md)** — first setup on any M-series Mac: which models fit, what to install, a first run.
 - **[METHODOLOGY.md](METHODOLOGY.md)** — every metric and grader, the proof suite, known limits.

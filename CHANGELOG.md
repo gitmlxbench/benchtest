@@ -18,8 +18,10 @@ v1.0.0. v2 is self-contained: a fresh clone needs nothing from v1.
   same way on every engine and harness.
 - Agents that cannot reach answers: a macOS sandbox, verified at startup.
 - One sampler for every harness (temperature, top_p 0.95, top_k 20).
-- Generation speed as the headline metric, energy per cell, per-cell
-  History and Explain, and a Benchmarks tab across all saved runs.
+- Generation speed as the headline metric, per-cell History and Explain,
+  and a Benchmarks tab across all saved runs.
+- **Energy per token**: whole-chip power for every cell via `powermetrics`
+  (joules per token, tok/s per watt, watt-hours, electricity cost).
 - A published baseline: four clean runs, Low and Medium thinking,
   single-user and 5 parallel users — [RESULTS.md](RESULTS.md).
 

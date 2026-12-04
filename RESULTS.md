@@ -122,3 +122,8 @@ does. Each change is recorded in its run file.
 - **Medium · single-user**: 4 of 150 — MLX-VLM/Raw (api)/HumanEval; MLX-VLM/raw+/HumanEval; MLX-VLM/hart/HumanEval; llama.cpp/opencode/HumanEval
 - **Low · 5 parallel users**: 3 of 150 — OMLX/pi/HumanEval; MLX-VLM/opencode/MMLU; llama.cpp/opencode/MMLU
 - **Medium · 5 parallel users**: 8 of 150 — OMLX/pi/HumanEval; MTPLX/pi/HumanEval; MLX-VLM/Raw (api)/HumanEval; MLX-VLM/raw+/HumanEval; MLX-VLM/Aider/HumanEval; MLX-VLM/hart/Tetris; MLX-VLM/hart/HumanEval; MLX-VLM/hart/Decode probe
+
+---
+
+Model-vs-model comparisons run on this same setup (for example Qwen4-35B-A3B
+vs Qwen3.8-Flash-Next) are published in **[COMPARISONS.md](COMPARISONS.md)**.
