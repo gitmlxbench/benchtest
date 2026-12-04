@@ -3003,10 +3003,60 @@ class TestDraftBelongsToModel(unittest.TestCase):
                "mtp_draft": "unsloth/Qwen3.8-Flash-Next-GGUF:mtp-x.gguf",
                "start_cmd": ["llama", "{hf_spec}", "{mtp_spec}"]}
         with mock.patch.object(server, "_llamacpp_model_path", return_value="/m.gguf"), \
+                mock.patch.object(server, "_repo_mtp_head", return_value=None), \
                 mock.patch.object(server.discovery, "gguf_has_mtp", return_value=True):
             cmd = server.resolve_start_cmd(cfg)
         self.assertNotIn("--model-draft", cmd)
         self.assertIn("draft-mtp", cmd)      # its own NextN layers still count
+
+    def test_head_shipped_in_the_models_own_repo_is_used(self):
+        from unittest import mock
+        cfg = {"model": "ggml-org/Qwen4-35B-A3B-GGUF:Q8_0",
+               "mtp_draft": "unsloth/Qwen3.8-Flash-Next-GGUF:mtp-x.gguf",
+               "start_cmd": ["llama", "{hf_spec}", "{mtp_spec}"]}
+        with mock.patch.object(server, "_llamacpp_model_path", return_value="/m.gguf"), \
+                mock.patch.object(server, "_repo_mtp_head", return_value="/h/mtp-Q8_0.gguf"):
+            cmd = server.resolve_start_cmd(cfg)
+        self.assertEqual(cmd[3:5], ["--model-draft", "/h/mtp-Q8_0.gguf"])
+
+
+class TestRepoMtpHead(unittest.TestCase):
+    """A GGUF repo that ships its MTP head as mtp-*.gguf needs no config:
+    the head of the model's quant is found in the cache."""
+
+    def _repo(self, files):
+        from unittest import mock
+        d = tempfile.mkdtemp()
+        self.addCleanup(__import__("shutil").rmtree, d, ignore_errors=True)
+        snap = os.path.join(d, "snapshots", "abc")
+        os.makedirs(snap)
+        for fn in files:
+            with open(os.path.join(snap, fn), "wb") as f:
+                f.write(b"x")
+        p = mock.patch.object(server.discovery, "cache_dirname", return_value=d)
+        p.start()
+        self.addCleanup(p.stop)
+        return snap
+
+    def test_head_of_the_same_quant_wins(self):
+        snap = self._repo(["Qwen4-35B-A3B-Q6_K.gguf", "mtp-Qwen4-35B-A3B-BF16.gguf",
+                           "mtp-Qwen4-35B-A3B-Q6_K.gguf", "mtp-Qwen4-35B-A3B-Q8_0.gguf"])
+        got = server._repo_mtp_head({"model": "ggml-org/Qwen4-35B-A3B-GGUF:Q6_K"})
+        self.assertEqual(got, os.path.join(snap, "mtp-Qwen4-35B-A3B-Q6_K.gguf"))
+
+    def test_q8_head_when_no_quant_match(self):
+        snap = self._repo(["mtp-Qwen4-35B-A3B-BF16.gguf", "mtp-Qwen4-35B-A3B-Q8_0.gguf"])
+        got = server._repo_mtp_head({"model": "ggml-org/Qwen4-35B-A3B-GGUF:Q4_K_M"})
+        self.assertEqual(got, os.path.join(snap, "mtp-Qwen4-35B-A3B-Q8_0.gguf"))
+
+    def test_no_head_in_repo(self):
+        self._repo(["Qwen4-35B-A3B-Q8_0.gguf"])
+        self.assertIsNone(server._repo_mtp_head({"model": "o/r-GGUF:Q8_0"}))
+
+    def test_no_mtp_draft_configured_uses_repo_head(self):
+        snap = self._repo(["mtp-M-Q8_0.gguf"])
+        self.assertEqual(server._llamacpp_draft_path({"model": "o/r-GGUF:Q8_0"}),
+                         os.path.join(snap, "mtp-M-Q8_0.gguf"))
 
 
 class TestHumanEvalLongTime(unittest.TestCase):

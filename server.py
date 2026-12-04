@@ -1247,12 +1247,42 @@ def _draft_matches_model(fw_cfg):
     return spec.split(":", 1)[0].lower() == model_repo.lower()
 
 
+def _repo_mtp_head(fw_cfg):
+    """An MTP head shipped in the model's own GGUF repo (mtp-*.gguf, the
+    layout ggml-org, unsloth and most Qwen GGUF repos use): the head of the
+    same quant when there is one, else Q8_0, else the smallest. None when the
+    repo has no finished head in the cache."""
+    spec = fw_cfg.get("model", "")
+    cd = discovery.cache_dirname(spec.split(":", 1)[0])
+    if not cd:
+        return None
+    want = spec.rsplit(":", 1)[-1].upper() if ":" in spec else ""
+    heads = []
+    for snap in sorted(glob.glob(os.path.join(cd, "snapshots", "*")),
+                       reverse=True):
+        for dirpath, _d, files in os.walk(snap):
+            for fn in files:
+                if fn.lower().startswith("mtp-") and fn.lower().endswith(".gguf"):
+                    p = os.path.join(dirpath, fn)
+                    if os.path.isfile(p):      # symlink to a finished blob
+                        heads.append((fn, p, os.path.getsize(p)))
+        if heads:
+            break
+    if not heads:
+        return None
+    def rank(h):
+        up = h[0].upper()
+        return (0 if want and want in up else 1 if "Q8_0" in up else 2, h[2])
+    return sorted(heads, key=rank)[0][1]
+
+
 def _llamacpp_draft_path(fw_cfg):
     """Local file for cfg["mtp_draft"]: an absolute path, or
-    "<repo>:<file name>" resolved in that repo's newest HF snapshot."""
+    "<repo>:<file name>" resolved in that repo's newest HF snapshot. With no
+    mtp_draft set, the head shipped in the model's own repo."""
     spec = (fw_cfg.get("mtp_draft") or "").strip()
     if not spec:
-        return None
+        return _repo_mtp_head(fw_cfg)
     p = os.path.expanduser(spec)
     if os.path.isabs(p):
         return p if os.path.isfile(p) else None
@@ -1385,7 +1415,9 @@ def resolve_start_cmd(fw_cfg, reasoning_level=None, slots=1):
                                   "--spec-draft-n-max", "2"])
             draft = _llamacpp_draft_path(fw_cfg)
             if fw_cfg.get("mtp_draft") and not _draft_matches_model(fw_cfg):
-                draft = None           # a head for another model's repo
+                # a head configured for another model's repo: use the one
+                # this model's own repo ships, if any
+                draft = _repo_mtp_head(fw_cfg)
             elif fw_cfg.get("mtp_draft") and not draft:
                 raise RuntimeError(
                     f"MTP draft head {fw_cfg['mtp_draft']} is not in the "
