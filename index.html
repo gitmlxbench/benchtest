@@ -1705,11 +1705,15 @@ async function loadFolder(fw, quiet) {
   models = models.filter(m => !m.format || okFmt.includes(m.format));
   models.sort((a, b) => (a.size_gb || 0) - (b.size_gb || 0));
   const f = FRAMEWORKS[fw] || {};
-  const cur = f.default_off ? '' : (f.model_display || f.model || '');
-  if (cur && f.model_available !== false && !models.some(m => m.id === cur))
+  // an engine the current selection leaves off shows — off —, not its last model
+  const cur = (f.default_off || f.model_available === false) ? ''
+    : (f.model_display || f.model || '');
+  // OMLX stores its model as a cache-style id (org--name): same model
+  const same = id => id === cur || id.replace('/', '--') === cur;
+  if (cur && !models.some(m => same(m.id)))
     models.unshift({ id: cur, size_gb: null });
   sel.innerHTML = '<option value="">— off —</option>' + models.map(m =>
-    '<option value="' + esc(m.id) + '"' + (m.id === cur ? ' selected' : '') + '>' +
+    '<option value="' + esc(m.id) + '"' + (same(m.id) ? ' selected' : '') + '>' +
     esc(m.id.split('/').pop()) +
     (m.size_gb ? '  \u2014 ' + m.size_gb + ' GB' : '') + '</option>').join('');
   sel.title = models.map(m => m.id + (m.size_gb ? ' (' + m.size_gb + ' GB)' : '')).join('\n');
