@@ -638,6 +638,9 @@ def discover_local():
         # not be offered as if runnable
         if _snapshot_complete(d) is False:
             continue
+        # a download that never started leaves only refs/ — nothing to load
+        if not glob.glob(os.path.join(d, "snapshots", "*", "*")):
+            continue
         size = _snapshot_size_gb(d)
         # skip helper artifacts: draft heads / embedders are not runnable
         # language models (observed: the 0.4 GB MTP-8bit draft head was
@@ -768,7 +771,11 @@ def family_for(model_id):
     """Base family name: the model id with quant/runtime packaging tokens
     removed, so every quant of one model groups together ('Qwen3.8-Flash-Next
     4bit/5bit/Speed' all land in one family)."""
-    name = model_id.split("/")[-1]
+    # "org/name-GGUF:UD-Q4_K_XL": the ":quant" tag is packaging, not the model
+    name = model_id.split("/")[-1].split(":")[0]
+    name = re.sub(r"(?i)^mtplx-", "", name)
+    # "...-MLX-Serve-8bit": a build made for one engine is still the same model
+    name = re.sub(r"(?i)[-_]MLX[-_]Serve\b", "", name)
     name = re.sub(r"(?i)^[a-z0-9]+[-—]?(Qwen|Llama|Gemma|Mistral)", r"\1", name)
     tokens = re.split(r"[-_ ]", name)
     keep = [t for t in tokens if not _QUANT_TOKENS.match(t)]

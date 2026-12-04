@@ -1245,6 +1245,37 @@ class TestPersistenceHelpers(unittest.TestCase):
             self.assertNotIn("_text", rows[0])
 
 
+
+class TestFamilyFor(unittest.TestCase):
+    """Every build of one model groups under one family name, whatever
+    engine it was packaged for — the picker and the Benchmarks tab compare
+    engines within a family."""
+
+    def test_builds_of_one_model_share_a_family(self):
+        for mid in ("mlx-community/Qwen4-35B-A3B-oQ8e-mtp",
+                    "ddalcu/Qwen4-35B-A3B-MLX-Serve-8bit",
+                    "ggml-org/Qwen4-35B-A3B-GGUF",
+                    "unsloth/Qwen4-35B-A3B-GGUF:UD-Q8_K_XL"):
+            self.assertEqual(discovery.family_for(mid), "Qwen4-35B-A3B", mid)
+
+    def test_gguf_quant_tag_is_not_part_of_the_name(self):
+        self.assertEqual(discovery.family_for(
+            "unsloth/Qwen3.8-Flash-Next-GGUF:UD-Q4_K_XL"), "Qwen3.8-Flash-Next")
+        self.assertEqual(discovery.family_for(
+            "Jackrong/Qwen3.8-27B-MTP-GGUF:Q8_0"), "Qwen3.8-27B")
+
+
+class TestDiscoverSkipsEmptyDownloads(unittest.TestCase):
+    def test_refs_only_entry_is_not_a_model(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as hub:
+            os.makedirs(os.path.join(hub, "models--org--Empty-GGUF", "refs"))
+            with open(os.path.join(hub, "models--org--Empty-GGUF", "refs",
+                                   "main"), "w") as f:
+                f.write("0" * 40)
+            with mock.patch.object(discovery, "HF_CACHE", hub):
+                self.assertEqual(discovery.discover_local(), [])
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 
