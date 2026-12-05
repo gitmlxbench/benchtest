@@ -35,3 +35,29 @@ Results compare best like for like: same harness, same user count, same
 context. The leaderboard has filters for each. Small Macs benchmarking
 smaller quants are valid and useful entries. How every score is graded,
 and the tests that prove the graders, is in `METHODOLOGY.md`.
+
+## Reported results (no bundle yet)
+
+Results that benchtest users shared elsewhere, as they reported them. They
+are not on the leaderboard and were not checked against a bundle; if you
+are the author, a **Share** bundle in a pull request puts your run on the
+leaderboard.
+
+### Qwen4-35B-A3B oQ6e-mtp on a 64 GB M5 Pro (2026-12-05, via Reddit)
+
+MacBook Pro M5 Pro, 64 GB · macOS 26.7.3 · OMLX 0.8.5 with Lightning MTP ·
+`Qwen4-35B-A3B-oQ6e-mtp` · benchtest 2.0.0 (commit `2db290f`) · raw API,
+single user, High thinking, temperature 0.7 · one run per test.
+
+| Test | Generation speed | Prefill | TTFT | Chip power | Energy per token | Result |
+|---|---|---|---|---|---|---|
+| Decode probe | 98.6 tok/s (engine: 98.2) | — | 0.238 s | 30.3 W | 0.309 J | 1,200 / 1,200 lines, 5,006 tokens in 51.0 s |
+| Prefill probe | — | 2,476 tok/s (engine: 2,081) | 4.318 s | 44.0 W | — | passed |
+| MMLU | 85.8 tok/s | — | — | 30.4 W | 0.372 J | 87.5% (35 / 40), 44.3 s |
+
+No cell was truncated. For reference, the 128 GB M5 Max with the 8-bit
+oQ8e-mtp build scored 88 on MMLU through the raw API at High thinking
+(see [COMPARISONS.md](../COMPARISONS.md)): the 6-bit build on a 64 GB M5 Pro
+matches it on quality at about 60% of the decode speed, 43% of the prefill
+speed and about 40% less chip power (30 W against 50 W). Different quantization and hardware, so not a like-for-like
+comparison.
