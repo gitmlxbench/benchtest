@@ -3175,6 +3175,15 @@ class TestRunTemperatureEverywhere(unittest.TestCase):
         self.assertIn("use_temperature: 0.7", body)
         self.assertIn("temperature: 0.7", body.split("extra_params:")[1])
 
+    def test_aider_sends_the_run_output_cap(self):
+        """Without it each engine used its own default (OMLX 32,768)."""
+        d = tempfile.mkdtemp()
+        body = open(server.aider_model_settings(
+            d, {"model": "M", "ctx_tokens": 131072}, {"max_tokens": 65536})).read()
+        self.assertIn("max_tokens: 65536", body.split("extra_params:")[1])
+        body = open(server.aider_model_settings(d, {"model": "M"}, {})).read()
+        self.assertIn("max_tokens: 65536", body)
+
     def test_pi_models_json_carries_run_temperature(self):
         from unittest import mock
         d = tempfile.mkdtemp()

@@ -4501,13 +4501,20 @@ def aider_model_metadata(workdir, cfg, settings=None):
 
 
 def aider_model_settings(workdir, cfg, settings=None):
-    """Aider model settings carrying the run's temperature."""
+    """Aider model settings carrying the run's temperature and output cap.
+    Aider sends no max_tokens of its own, so each engine applied its own
+    default: OMLX 32,768, llama.cpp 65,536 — Qwen4's Aider HumanEval cell was
+    cut off at 32,768 on OMLX only (2026-12-05)."""
     t = run_temperature(settings)
+    ctx = int(cfg.get("ctx_tokens") or 131072)
+    out = min(int((settings or {}).get("max_tokens") or min(65536, ctx // 2)),
+              ctx)
     path = os.path.join(workdir, ".aider.model.settings.yml")
     with open(path, "w", encoding="utf-8") as f:
         f.write(f"- name: openai/{cfg['model']}\n"
                 f"  use_temperature: {t}\n"
                 f"  extra_params:\n    temperature: {t}\n"
+                f"    max_tokens: {out}\n"
                 f"    top_p: {run_top_p(settings)}\n"
                 f"    seed: {cell_seed(settings)}\n"
                 + _aider_extra_body(request_template_kwargs(settings),
