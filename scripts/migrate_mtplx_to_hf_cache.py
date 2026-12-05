@@ -20,6 +20,9 @@ For each model directory in ~/.mtplx/models:
       -> moved to .../snapshots/mtplx-store/ next to the hub snapshot; MLX
          engines keep loading the hub snapshot, MTPLX loads mtplx-store
 
+A repo moved in whole also gets refs/main pointing at mtplx-store, so engines
+that load by repo id (MLX-VLM) find it in the cache instead of downloading it.
+
 Every moved model leaves a symlink at its old ~/.mtplx/models/<name> path, so
 `mtplx serve --model <org/name>` keeps working exactly as before, and the
 benchmark passes MTPLX the HF-cache path directly ({mtplx_model}).
@@ -129,6 +132,17 @@ def apply_steps(steps):
                 with open(mk, "w", encoding="utf-8") as f:
                     json.dump({"repo_id": s["repo"], "migrated": True}, f)
             os.symlink(s["dst"], s["src"])
+            # a repo moved in whole has no Hub revision pointer: point
+            # refs/main at the moved snapshot so engines that load by repo id
+            # (MLX-VLM) find it offline instead of downloading the repo
+            if s["kind"] == "move":
+                refs = os.path.join(os.path.dirname(os.path.dirname(s["dst"])),
+                                    "refs")
+                main = os.path.join(refs, "main")
+                if not os.path.exists(main):
+                    os.makedirs(refs, exist_ok=True)
+                    with open(main, "w", encoding="utf-8") as f:
+                        f.write(os.path.basename(s["dst"]))
         elif s["kind"] == "duplicate":
             print(f"  duplicate {s['src']}\n      ->  aside: {s['aside']}")
             _move(s["src"], s["aside"])

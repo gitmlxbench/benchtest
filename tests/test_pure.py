@@ -1315,6 +1315,39 @@ class TestOmlxAdminRefused(unittest.TestCase):
         self.assertTrue(any("HTTP 401" in m for m in logs))
         self.assertFalse(any("incomplete" in m for m in logs))
 
+
+class TestMigrateMtplxRefsMain(unittest.TestCase):
+    """A repo moved whole from ~/.mtplx gets refs/main → mtplx-store, so
+    MLX-VLM (which loads by repo id) finds it offline instead of pulling it."""
+
+    def test_move_writes_refs_main_and_engines_load_offline(self):
+        import importlib.util
+        from unittest import mock
+        spec = importlib.util.spec_from_file_location(
+            "migrate", os.path.join(os.path.dirname(os.path.dirname(
+                os.path.abspath(__file__))), "scripts",
+                "migrate_mtplx_to_hf_cache.py"))
+        mig = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mig)
+        with tempfile.TemporaryDirectory() as td:
+            hub, store = os.path.join(td, "hub"), os.path.join(td, "mtplx")
+            src = os.path.join(store, "Org--Q-27B-MTPLX-Quality")
+            os.makedirs(src)
+            for fn, body in (("config.json", "{}"), ("tokenizer.json", "{}"),
+                             ("model.safetensors", "x")):
+                with open(os.path.join(src, fn), "w") as f:
+                    f.write(body)
+            with mock.patch.object(discovery, "HF_CACHE", hub), \
+                    mock.patch.object(discovery, "MTPLX_MODELS", store):
+                steps = mig.plan()
+                self.assertEqual([s["kind"] for s in steps], ["move"])
+                mig.apply_steps(steps)
+                entry = os.path.join(hub, "models--Org--Q-27B-MTPLX-Quality")
+                with open(os.path.join(entry, "refs", "main")) as f:
+                    self.assertEqual(f.read(), "mtplx-store")
+                self.assertTrue(os.path.islink(src))
+                self.assertTrue(discovery.offline_ready("Org/Q-27B-MTPLX-Quality"))
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 
