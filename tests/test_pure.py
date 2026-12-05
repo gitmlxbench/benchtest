@@ -1285,6 +1285,36 @@ class TestTierAutoFalse(unittest.TestCase):
         self.assertEqual(setup_wizard.pick_tier(cat, 128)[0]["id"], "big")
         self.assertEqual(len(setup_wizard.pick_tier(cat, 128)[1]), 2)
 
+
+class TestOmlxAdminRefused(unittest.TestCase):
+    """A 401 from OMLX's admin API is an authentication problem, not an
+    incomplete model download (community report, 2026-12-05)."""
+
+    def test_401_is_reported_as_refused(self):
+        import urllib.error
+        from unittest import mock
+        err = urllib.error.HTTPError("u", 401, "Unauthorized", {}, None)
+        with mock.patch.object(server.urllib.request, "urlopen", side_effect=err):
+            self.assertEqual(server._omlx_admin_refused({"port": 1}), 401)
+
+    def test_unreachable_is_not_refused(self):
+        from unittest import mock
+        with mock.patch.object(server.urllib.request, "urlopen",
+                               side_effect=OSError("down")):
+            self.assertIsNone(server._omlx_admin_refused({"port": 1}))
+
+    def test_refused_admin_api_is_not_called_an_incomplete_download(self):
+        from unittest import mock
+        logs = []
+        with mock.patch.dict(server.FRAMEWORKS["omlx"], {"model": "o/m", "port": 1}), \
+                mock.patch.object(server, "_omlx_resident_ids", return_value=[]), \
+                mock.patch.object(server, "_omlx_discovered_ids", return_value=[]), \
+                mock.patch.object(server, "_omlx_admin_refused", return_value=401), \
+                mock.patch.object(server, "log", side_effect=lambda m, **k: logs.append(m)):
+            self.assertFalse(server.ensure_single_model("omlx"))
+        self.assertTrue(any("HTTP 401" in m for m in logs))
+        self.assertFalse(any("incomplete" in m for m in logs))
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 

@@ -3515,6 +3515,23 @@ def _omlx_discovered_ids(cfg):
         return []
 
 
+def _omlx_admin_refused(cfg):
+    """The HTTP status when OMLX's admin API refuses benchtest (401/403:
+    OMLX asks for a login or key on its admin endpoints), else None. Without
+    this check a refused admin API read as an empty model list and was
+    reported as an incomplete Hugging Face download (reported 2026-12-05)."""
+    try:
+        urllib.request.urlopen(
+            f"http://127.0.0.1:{cfg['port']}/admin/api/models",
+            timeout=4).close()
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403):
+            return e.code
+    except Exception:
+        pass
+    return None
+
+
 def ensure_single_model(fw, wait_s=360):
     """THE invariant every omlx cell runs under: the SELECTED model is the
     one RESIDENT. omlx serves whatever weights are resident regardless of
@@ -3555,6 +3572,15 @@ def ensure_single_model(fw, wait_s=360):
 
     if not any(discovery.normalize_key(i) == want
                for i in _omlx_discovered_ids(cfg)):
+        refused = _omlx_admin_refused(cfg)
+        if refused:
+            log(f"OMLX's admin API refused benchtest (HTTP {refused}) — OMLX "
+                f"asks for a login or API key on its admin endpoints, and "
+                f"benchtest does not send one, so it cannot check which model "
+                f"is loaded. This is not a model download problem: check "
+                f"OMLX's settings for an API key or admin password.",
+                fw=cfg["name"], level="err")
+            return False
         log(f"omlx has NOT discovered {cfg['model']} — an incomplete "
             f"HF-cache snapshot hides models from its discovery. Check the "
             f"model's snapshots/ dir: the newest one must contain its weight "
