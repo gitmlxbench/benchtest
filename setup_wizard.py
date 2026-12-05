@@ -140,9 +140,11 @@ def machine():
 
 
 def pick_tier(catalog, ram_gb):
-    """The largest tier whose minimum RAM this machine has."""
+    """The largest tier whose minimum RAM this machine has. A tier marked
+    "auto": false (a model being tried out) is listed but never the default."""
     tiers = sorted(catalog["tiers"], key=lambda t: t["min_ram_gb"])
-    fit = [t for t in tiers if ram_gb and ram_gb >= t["min_ram_gb"]]
+    fit = [t for t in tiers if ram_gb and ram_gb >= t["min_ram_gb"]
+           and t.get("auto", True)]
     return (fit[-1] if fit else None), tiers
 
 

@@ -159,6 +159,24 @@
           "mtp": "head"
         }
       }
+    },
+    {
+      "id": "qwen4-35b",
+      "label": "Qwen4-35B-A3B (try it), 96 GB and up",
+      "min_ram_gb": 96,
+      "auto": false,
+      "family": "Qwen4-35B-A3B",
+      "ctx_tokens": 131072,
+      "max_tokens": 65536,
+      "benchmarked": true,
+      "note": "Qwen4-35B-A3B with MTP on OMLX 0.8.5 or newer (built-in MTP head). Run it at Low or High thinking: Medium is not supported yet, because the model's chat template has no medium level. Other engines are added when their Qwen4 MTP support is released. Results: COMPARISONS.md.",
+      "models": {
+        "omlx": {
+          "repo": "mlx-community/Qwen4-35B-A3B-oQ8e-mtp",
+          "size_gb": 58,
+          "mtp": "built in"
+        }
+      }
     }
   ],
   "engines": {

@@ -1276,6 +1276,15 @@ class TestDiscoverSkipsEmptyDownloads(unittest.TestCase):
             with mock.patch.object(discovery, "HF_CACHE", hub):
                 self.assertEqual(discovery.discover_local(), [])
 
+
+class TestTierAutoFalse(unittest.TestCase):
+    def test_trial_tier_is_never_the_default_pick(self):
+        import setup_wizard
+        cat = {"tiers": [{"id": "big", "min_ram_gb": 64},
+                         {"id": "trial", "min_ram_gb": 96, "auto": False}]}
+        self.assertEqual(setup_wizard.pick_tier(cat, 128)[0]["id"], "big")
+        self.assertEqual(len(setup_wizard.pick_tier(cat, 128)[1]), 2)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 
