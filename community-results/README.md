@@ -61,3 +61,27 @@ oQ8e-mtp build scored 88 on MMLU through the raw API at High thinking
 matches it on quality at about 60% of the decode speed, 43% of the prefill
 speed and about 40% less chip power (30 W against 50 W). Different quantization and hardware, so not a like-for-like
 comparison.
+
+**Update, 2026-12-10: re-run with the updated MTP head, now on the
+leaderboard.** The same author replaced the checkpoint's three shards that
+the model's 7 December update changed (04, 05 and 10; per the model's README
+only the MTP head changed), kept the same Mac, OMLX 0.8.5 and benchtest
+commit, ran each test three times, and submitted all nine runs as bundles
+in [`stubrown72-m5pro-64gb/`](stubrown72-m5pro-64gb/).
+
+| Test | Original MTP head (1 run, above) | Updated MTP head (3 runs) |
+|---|---|---|
+| Decode probe | 98.6 tok/s · 30.3 W · 0.309 J/token · 51.0 s | **129.8 tok/s** (128.9, 129.6, 130.8) · 33.4 W · **0.257 J/token** · 38.4 s |
+| Prefill probe | 2,476 tok/s · TTFT 4.32 s | 2,552 tok/s · TTFT 4.19 s |
+| MMLU | 87.5% | 90%, 77.5%, 85% |
+
+Every decode run wrote all 1,200 lines. Decode is about 32% faster at about
+17% less energy per token; prefill barely moves, as expected when only the
+MTP head changed. The 77.5% MMLU run produced 196 tokens against 6,440 and
+4,295 in the other two: benchtest sends all 40 questions as one request, so
+in that run the model answered the whole cell without reasoning, despite the
+same High setting. Read MMLU on this Mac as 85–90% when it reasons. The
+M5 Max figures in [COMPARISONS.md](../COMPARISONS.md) (165 tok/s decode)
+were measured with the original MTP head, so the 64 GB M5 Pro is now at
+about 79% of that, against 60% before; a re-run of the M5 Max on the updated
+head is still to do.
