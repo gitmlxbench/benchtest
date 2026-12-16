@@ -81,7 +81,7 @@ MTP head changed. The 77.5% MMLU run produced 196 tokens against 6,440 and
 4,295 in the other two: benchtest sends all 40 questions as one request, so
 in that run the model answered the whole cell without reasoning, despite the
 same High setting. Read MMLU on this Mac as 85–90% when it reasons. The
-M5 Max figures in [COMPARISONS.md](../COMPARISONS.md) (165 tok/s decode)
-were measured with the original MTP head, so the 64 GB M5 Pro is now at
-about 79% of that, against 60% before; a re-run of the M5 Max on the updated
-head is still to do.
+M5 Max re-run on the updated head (with OMLX 0.8.6rc2) decodes at 223 tok/s
+— see [COMPARISONS.md](../COMPARISONS.md) — so this 64 GB M5 Pro on OMLX
+0.8.5 is at about 58% of it. Different quantization and OMLX version, so not
+a like-for-like comparison.

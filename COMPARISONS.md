@@ -6,6 +6,7 @@ number comes from a saved run file; the method behind each metric is in
 [METHODOLOGY.md](METHODOLOGY.md). Your Mac will differ — run it.
 
 - [Summary — which model, engine and harness wins](#summary--which-model-engine-and-harness-wins)
+- [Qwen4-35B-A3B with the updated MTP head and OMLX 0.8.6rc2 — single user (2026-12-16)](#qwen4-35b-a3b-with-the-updated-mtp-head-and-omlx-086rc2--single-user-2026-12-16)
 - [Qwen4-35B-A3B on OMLX vs llama.cpp — single user (2026-12-05)](#qwen4-35b-a3b-on-omlx-vs-llamacpp--single-user-2026-12-05)
 - [Qwen4-35B-A3B vs Qwen3.8-Flash-Next — OMLX, single user (2026-12-04)](#qwen4-35b-a3b-vs-qwen38-flash-next--omlx-single-user-2026-12-04)
 
@@ -24,6 +25,7 @@ tools.
 | Qwen3.8-Flash-Next · OMLX · Low | 124 tok/s | 96 · 95 | 0 · 96 · 96 · 98 | 85 | 0.72 J |
 | Qwen3.8-Flash-Next · OMLX · Medium | 114 tok/s | 92 · 96 | **98 · 96 · 96 · 96** | **96** | 0.60 J |
 | Qwen4-35B-A3B · OMLX · High | **147 tok/s** | 94 · 96 | 95 · 0 · 0 · 0 | 74 | **0.37 J** |
+| Qwen4-35B-A3B · OMLX 0.8.6rc2 · High · updated MTP head | **165 tok/s** | 95 · 97 | 91 · 100 · 0 · 0 | 88 | **0.33 J** |
 | Qwen4-35B-A3B · llama.cpp · High | 98 tok/s | 95 · 94 | 96 · 0 · 94 · 91 | 87 | 0.47 J |
 
 **Verdict:** pick **Qwen3.8-Flash-Next** for quality — above all through
@@ -34,6 +36,9 @@ Qwen4-35B-A3B uses less per token but writes more of them.
 
 **Readout**
 
+- **Updated MTP head (2026-12-16):** Qwen4-35B-A3B decodes 35% faster
+  (165 → 223 tok/s) on 18% less energy per token, and opencode now finishes
+  HumanEval (100) and MMLU (92). Details in the section below.
 - **Fastest:** Qwen4-35B-A3B on OMLX — 147 tok/s, with prefill 2.5–3.8×
   faster and a first token in under a second, on the least energy per token.
 - **Most accurate for coding:** Qwen3.8-Flash-Next on OMLX at Medium — 92–98
@@ -46,8 +51,9 @@ Qwen4-35B-A3B uses less per token but writes more of them.
   accurate engine through agents:** llama.cpp.
 - **Most reliable harnesses:** raw API and raw+ score 92–96 on HumanEval for
   both models on both engines; pi scores 94–98 everywhere except
-  Qwen3.8-Flash-Next at Low. opencode is the least reliable with
-  Qwen4-35B-A3B — it scores 0 on HumanEval on both engines.
+  Qwen3.8-Flash-Next at Low. opencode was the least reliable with
+  Qwen4-35B-A3B on the original MTP head — 0 on HumanEval on both engines;
+  with the updated head on OMLX it scores 100.
 - **Thinking level (Qwen3.8-Flash-Next):** Medium over Low costs 8% speed and
   buys +11 on MMLU and a working pi on HumanEval (0 → 98).
 
@@ -110,7 +116,8 @@ Qwen3.8-Flash-Next; within ±5% counts as the same.
 - Download the model from the **Setup** tab: choose *Qwen4-35B-A3B (try it)*
   and download the OMLX build — or in Terminal:
   `hf download mlx-community/Qwen4-35B-A3B-oQ8e-mtp`. The model picker finds
-  it on its own.
+  it on its own. If you downloaded it before 2026-12-07, run the same command
+  again to get the updated MTP head.
 - Use **High** (the model's default) or **Low** thinking. **Medium is not
   supported yet:** Qwen4-35B-A3B's chat template has no medium level, so a
   Medium run fails on llama.cpp, and on OMLX it is not certain which level is
@@ -122,6 +129,98 @@ three tasks in the difference table; Qwen4-35B-A3B: Tetris, HumanEval, MMLU).
 The Qwen4-35B-A3B OMLX rows are the 2026-12-05 run; the 2026-12-04 run at the
 same level gave the same picture (149 tok/s, HumanEval raw API · raw+ 92 · 94,
 opencode · Aider · hart 0, MMLU 88).
+
+---
+
+## Qwen4-35B-A3B with the updated MTP head and OMLX 0.8.6rc2 — single user (2026-12-16)
+
+**Decode is 35% faster and uses 18% less energy per token; accuracy is
+unchanged, except that opencode now finishes.** Two things changed at once:
+the model's MTP head (the 7 December update, revision `a6ecad0`) and OMLX
+(0.8.5 → 0.8.6rc2, build 4251, a pre-release). Qwen3.8-Flash-Next, whose
+weights did not change, separates the two: OMLX alone adds 5% to decode and
+21% to prefill, so most of Qwen4-35B-A3B's decode gain comes from the new head.
+
+**Setup.** Same Mac, harnesses and sampler as the sections below; benchtest
+2.0.0 (`0c6f2c6`). Qwen4-35B-A3B at High thinking, Qwen3.8-Flash-Next at
+Medium. Task limit 30 minutes (45 for long tasks). Speed probes through the
+raw API, 3 runs each; the six-harness tasks one run per cell. "Before" is the
+2026-12-05 run for Qwen4-35B-A3B and the 2026-12-02 run for
+Qwen3.8-Flash-Next, both on OMLX 0.8.5.
+
+**Speed and energy**
+
+| OMLX · 1 user | Qwen4-35B-A3B before | after | Change | Qwen3.8-Flash-Next before | after | Change |
+|---|---|---|---|---|---|---|
+| Decode probe (raw API) | 165.0 tok/s | **222.9 tok/s** | **+35%** | 134.3 tok/s | 140.5 tok/s | +5% |
+| Prefill, 8K-token prompt (raw API) | 5,793 tok/s | 5,890 tok/s | +2% | 2,183 tok/s | **2,645 tok/s** | **+21%** |
+| Energy per token, decode probe | 0.284 J | **0.234 J** | **−18%** | 0.398 J | 0.364 J | −9% |
+| Chip power, decode probe | 47.0 W | 52.0 W | +5 W | 53.5 W | 50.8 W | −3 W |
+| Median generation speed, 18 cells | 146 tok/s | **165 tok/s** | +13% | 111 tok/s | 115 tok/s | +4% |
+| Energy for the 18 cells | 67.9 Wh | 71.5 Wh | +5% | 70.8 Wh | 55.3 Wh | −22% |
+
+The three decode runs after the update gave 222.0, 223.8 and 222.8 tok/s and
+each wrote all 1,200 lines. The Qwen3.8-Flash-Next prefill figure is the mean
+of runs two and three; the first was a cold start at 1,240 tok/s. The 18 cells
+are Tetris, HumanEval and MMLU through all six harnesses.
+
+**Accuracy** (Tetris scored 100 through every harness, before and after, for
+both models, and is left out)
+
+| | Qwen4-35B-A3B before | after | Qwen3.8-Flash-Next before | after |
+|---|---|---|---|---|
+| HumanEval — raw API | 94 | 93 · 96 · 97 (3 runs) | 92 | 96 · 96 · 92 (3 runs) |
+| HumanEval — raw+ | 96 | 98 · 95 · 97 (3 runs) | 96 | 97 · 94 · 96 (3 runs) |
+| HumanEval — pi · opencode · Aider · hart | 95 · 0 · 0 · 0 | 91 · **100** · 0 · 0 | 98 · 96 · 96 · 96 | 98 · 98 · 94 · 95 |
+| MMLU — raw API · raw+ | 88 · 90 | 78 · 90 | 98 · 98 | 98 · 95 |
+| MMLU — pi · opencode · Aider · hart | 88 · 0 · 85 · 90 | 88 · **92** · 90 · 88 | 90 · 95 · 98 · 95 | 92 · 92 · 95 · 92 |
+| MMLU — mean of 6 harnesses | 74 | **88** | 96 | 94 |
+
+- **opencode now finishes** HumanEval and MMLU with Qwen4-35B-A3B; on
+  2026-12-05 it used its whole 65,536-token budget reasoning and replied with
+  nothing. Aider and hart still fail HumanEval at High: both reached the
+  output limit again.
+- **One-off low scores.** In the six-harness run, raw-API HumanEval scored 57
+  for Qwen4-35B-A3B (it reached the 65,536-token output limit) and 68 for
+  Qwen3.8-Flash-Next (the reply stopped after 22,437 tokens, part-way through
+  problem 116). Three repeats of each, above, scored 92–97, so neither is a
+  regression.
+- **MMLU through the raw API** varies with how much the model reasons in its
+  one request: Qwen4-35B-A3B scored 78, 85, 75 and 78 across four runs
+  (88 before).
+
+**Qwen4-35B-A3B on tasks not run before** (High, updated head, OMLX 0.8.6rc2)
+
+| Task | raw API | raw+ | pi | opencode | Aider | hart |
+|---|---|---|---|---|---|---|
+| Function calling (BFCL-style) | 100 | 100 | 100 | 100 | 100 | 100 |
+| Terminal: fix the report pipeline | 100 | 100 | 100 | 100 | 100 | 100 |
+| Code review: find 7 planted defects | 100 | 100 | 100 | 100 | 29 | 100 |
+| Markdown compiler + spec tests | 100 | 100 | 100 | 100 | 71 | 100 |
+| Agent Console (chat → agent, skills, MCP) | 100 | 100 | 100 | 100 | 100 | 100 |
+| Exercism editing (4 suites) | 75 | 75 | 100 | 100 | 50 | 75 |
+| RULER, 52K-token haystack | 100 | 100 | 100 | 100 | 100 | 100 |
+
+**Thinking level: High against Low** (Qwen4-35B-A3B, updated head)
+
+| HumanEval | raw API | raw+ | pi | opencode | Aider | hart | MMLU, mean of 6 |
+|---|---|---|---|---|---|---|---|
+| High | 95 (mean of 3) | 97 (mean of 3) | 91 | 100 | 0 | 0 | 88 |
+| Low | 91 | 98 | 88 | 0 | **97** | 0 | 85 |
+
+No single level makes every agent work: Low lets Aider finish (97) but
+opencode then returns an empty reply after 65,583 tokens, and hart fails at
+both levels after 250,000–300,000 tokens. The failures follow output length,
+not the thinking setting.
+
+**Update yours.** Run `hf download mlx-community/Qwen4-35B-A3B-oQ8e-mtp`
+again: it fetches only the three changed weight files, about 11 GB. The
+llama.cpp MTP head (`ggml-org/Qwen4-35B-A3B-GGUF`) had not been updated when
+this ran.
+
+**Caveats.** OMLX 0.8.6rc2 is a pre-release. The head and the engine changed
+together; the split above rests on Qwen3.8-Flash-Next. The "before" decode
+probe is a single run. One run per six-harness cell.
 
 ---
 
