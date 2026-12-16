@@ -30,16 +30,23 @@ tools.
 
 **Verdict:** pick **Qwen3.8-Flash-Next** for quality — above all through
 coding agents and on knowledge. Pick **Qwen4-35B-A3B** for speed and for Macs
-with less memory: its weights are 58 GB against 100 GB, so it runs on a 96 GB
-Mac where Qwen3.8-Flash-Next needs 128 GB. Energy per task is about the same —
+with less memory: its weights are 58 GB against 100 GB for the builds tested
+here. Energy per task is about the same —
 Qwen4-35B-A3B uses less per token but writes more of them.
 
 **Everyday coding pick (2026-12-16):** Qwen4-35B-A3B, if you use it
 through raw API, raw+, pi or opencode. There it is within about 1% of
 Qwen3.8-Flash-Next on accuracy (Tetris, HumanEval, MMLU: 94 against 95),
-finishes the same work 12% sooner on 18% less energy, and fits a 96 GB Mac.
+finishes the same work 12% sooner on 18% less energy, and needs about 40%
+less memory (58 GB of weights against 100 GB).
 Pick Qwen3.8-Flash-Next if you work through Aider or hart: Qwen4-35B-A3B
 scores 0 on HumanEval through both, where Qwen3.8-Flash-Next scores 94–95.
+
+**Memory.** Every result here comes from one Mac with 128 GB and the whole
+model in memory. Smaller quantizations and SSD offload let both models run
+with less: a 64 GB M5 Pro runs the 6-bit Qwen4-35B-A3B build at 130 tok/s
+([community results](community-results/README.md)). How speed and accuracy
+change with less memory is not measured here yet.
 
 **Readout**
 
@@ -113,13 +120,13 @@ Qwen3.8-Flash-Next; within ±5% counts as the same.
 - **Qwen3.8-Flash-Next clearly ahead:** coding through agents (Qwen4-35B-A3B
   scores 27–75% lower) and knowledge (7–30% lower).
 - **Qwen4-35B-A3B clearly ahead:** responsiveness — prompts processed 3.8×
-  faster and a first token in under a second — and memory: it fits a 96 GB
-  Mac.
+  faster and a first token in under a second — and memory: about 40% smaller
+  weights.
 
 **Run Qwen4-35B-A3B yourself (OMLX)**
 
-- Needs OMLX 0.8.5 or newer (update it from omlx.ai) and a Mac with 96 GB or
-  more.
+- Needs OMLX 0.8.5 or newer (update it from omlx.ai). The 8-bit build tested
+  here has 58 GB of weights.
 - Download the model from the **Setup** tab: choose *Qwen4-35B-A3B (try it)*
   and download the OMLX build — or in Terminal:
   `hf download mlx-community/Qwen4-35B-A3B-oQ8e-mtp`. The model picker finds
