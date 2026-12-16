@@ -34,6 +34,12 @@ with less memory: its weights are 58 GB against 100 GB, so it runs on a 96 GB
 Mac where Qwen3.8-Flash-Next needs 128 GB. Energy per task is about the same —
 Qwen4-35B-A3B uses less per token but writes more of them.
 
+**Everyday coding pick (2026-12-16):** Qwen3.8-Flash-Next is the safer
+everyday coding model if you have 128 GB — it scores 92–98 on HumanEval
+through every harness, all four agents included. Qwen4-35B-A3B is the better
+pick for speed (40–60% faster) and for 96 GB Macs, as long as you drive it
+through raw API, raw+, pi or opencode rather than Aider or hart.
+
 **Readout**
 
 - **Updated MTP head (2026-12-16):** Qwen4-35B-A3B decodes 35% faster
