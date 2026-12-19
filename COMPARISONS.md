@@ -6,6 +6,7 @@ number comes from a saved run file; the method behind each metric is in
 [METHODOLOGY.md](METHODOLOGY.md). Your Mac will differ — run it.
 
 - [Summary — which model, engine and harness wins](#summary--which-model-engine-and-harness-wins)
+- [Four models ranked: Muse Glimmer 1.5, NemoChonk-Nano, Qwen4-35B-A3B, Qwen3.8-Flash-Next — single user (2026-12-19)](#four-models-ranked-muse-glimmer-15-nemochonk-nano-qwen4-35b-a3b-qwen38-flash-next--single-user-2026-12-19)
 - [NemoChonk-Nano-95B-A7B-Preview against Qwen4-35B-A3B and Qwen3.8-Flash-Next — OMLX 0.8.6rc2, single user (2026-12-18)](#nemochonk-nano-95b-a7b-preview-against-qwen4-35b-a3b-and-qwen38-flash-next--omlx-086rc2-single-user-2026-12-18)
 - [Qwen4-35B-A3B with the updated MTP head and OMLX 0.8.6rc2 — single user (2026-12-16)](#qwen4-35b-a3b-with-the-updated-mtp-head-and-omlx-086rc2--single-user-2026-12-16)
 - [Qwen4-35B-A3B on OMLX vs llama.cpp — single user (2026-12-05)](#qwen4-35b-a3b-on-omlx-vs-llamacpp--single-user-2026-12-05)
@@ -29,6 +30,8 @@ tools.
 | Qwen4-35B-A3B · OMLX 0.8.6rc2 · High · updated MTP head | **165 tok/s** | 95 · 97 | 91 · 100 · 0 · 0 | 88 | **0.33 J** |
 | NemoChonk-Nano-95B-A7B-Preview · OMLX 0.8.6rc2 · High | 91 tok/s | 86 · 99 | 99 · 96 · 99 · 99 | **96** | 0.49 J |
 | NemoChonk-Nano-95B-A7B-Preview · OMLX 0.8.6rc2 · Low | 91 tok/s | 97 · 97 | **99 · 98 · 96 · 96** | 94.5 | 0.46 J |
+| Muse Glimmer 1.5 30B Q8_0 · llama.cpp + DFlash · High (xhigh) | 35 tok/s | 98 · **100** | **100 · 98 · 99** · 21 | 95.5 | 1.15 J |
+| Muse Glimmer 1.5 30B Q8_0 · llama.cpp + DFlash · Medium | 37 tok/s | 98 · 97 | 99 · 98 · 97 · 0 | 81 | 1.24 J |
 | Qwen4-35B-A3B · llama.cpp · High | 98 tok/s | 95 · 94 | 96 · 0 · 94 · 91 | 87 | 0.47 J |
 
 **Verdict:** pick **Qwen3.8-Flash-Next** for quality — above all through
@@ -146,6 +149,118 @@ three tasks in the difference table; Qwen4-35B-A3B: Tetris, HumanEval, MMLU).
 The Qwen4-35B-A3B OMLX rows are the 2026-12-05 run; the 2026-12-04 run at the
 same level gave the same picture (149 tok/s, HumanEval raw API · raw+ 92 · 94,
 opencode · Aider · hart 0, MMLU 88).
+
+---
+
+## Four models ranked: Muse Glimmer 1.5, NemoChonk-Nano, Qwen4-35B-A3B, Qwen3.8-Flash-Next — single user (2026-12-19)
+
+**Most accurate: Muse Glimmer 1.5 30B at High. Best balance: Muse Glimmer at
+Medium if you leave out hart, NemoChonk-Nano at Low if you count every
+harness. Fastest: Muse Glimmer at Low.** Muse Glimmer decodes at only
+about 52 tok/s, but it writes so few tokens at Medium and Low that it
+finishes the work sooner than the faster-decoding models. Its one weak
+spot is hart, which ran out of time in most of its cells at every level.
+
+**Setup.** Same Mac (M5 Max, 128 GB), tasks, harnesses and sampler
+(temperature 0.7) as the sections below. Muse Glimmer runs on **llama.cpp**
+(`ggml-org/Muse-Glimmer-1.5-30B-GGUF:Q8_0`, 29.6 GB, dense 30B) with its
+DFlash-2 drafter (`dflash-…-Q8_0.gguf`, 3.0 GB, `--spec-type draft-dflash`);
+the three others run on **OMLX 0.8.6rc2** (sections below), so each row is
+a model on its engine, not the model alone. Muse Glimmer's template has
+four levels (low 8, medium 32, high 256, xhigh 512 "reasoning strength");
+benchtest's High sends no level, so Muse Glimmer's **High is its default,
+xhigh**. Task limit 30 minutes (45 for long tasks); one run per cell; speed
+probes 3 runs each. Licences: Muse Glimmer is Apache 2.0; NemoChonk-Nano
+uses Mistral's own open-weight licence.
+
+**How to read the scores.** A cell is *incomplete* when benchtest marks it
+cut off by the time limit or the output-token cap, or as an error.
+"Accuracy" below is the mean score of the **completed** cells, next to how
+many cells completed. hart is a custom agent that not everyone uses, so
+every figure is also given without it.
+
+**Tetris, HumanEval and MMLU** (18 cells; 15 without hart)
+
+| Model · level | Completed | Accuracy | Without hart: completed · accuracy | Time | Time without hart | Energy without hart | Weights |
+|---|---|---|---|---|---|---|---|
+| **Muse Glimmer · High (xhigh)** | 16 / 18 | **98.0** | 15 / 15 · **98.2** | 226 min | 146 min | 90.7 Wh | **33 GB** |
+| **Muse Glimmer · Medium** | 16 / 18 | 92.2 | 15 / 15 · 97.1 | 142 min | **59 min** | **37.6 Wh** | **33 GB** |
+| Muse Glimmer · Low | 16 / 18 | 93.9 | 15 / 15 · 93.8 | 118 min | **37 min** | **25.0 Wh** | 33 GB |
+| **NemoChonk-Nano · Low** | **18 / 18** | 97.2 | 15 / 15 · 97.3 | 86 min | 78 min | 54.8 Wh | 55 GB |
+| NemoChonk-Nano · High | 16 / 18 | 97.9 | 13 / 15 · 97.8 | 145 min | 125 min | 85.2 Wh | 55 GB |
+| Qwen3.8-Flash-Next · Medium | **18 / 18** | 95.2 | 15 / 15 · 95.1 | **70 min** | 64 min | 50.8 Wh | 100 GB |
+| Qwen4-35B-A3B · High | 16 / 18 | 88.2 | 13 / 15 · 94.2 | 100 min | 62 min | 44.7 Wh | 58 GB |
+
+| HumanEval (raw API · raw+ · pi · opencode · Aider · hart) | Muse High | Muse Medium | Muse Low |
+|---|---|---|---|
+| Score | 98 · **100 · 100** · 98 · 99 · 21 | 98 · 97 · 99 · 98 · 97 · 0 | 93 · 97 · 95 · 95 · 93 · 0 |
+| MMLU, same order | 95 · 98 · 98 · 92 · 95 · 95 | 95 · 98 · 92 · 92 · 90 · 20 | 92 · 90 · 82 · 90 · 80 · 95 |
+
+- **Muse Glimmer at High** is the only model with a perfect HumanEval
+  (164/164 through raw+ and pi) and the highest accuracy, but it takes over
+  twice as long as anything else.
+- **Muse Glimmer at Medium** matches NemoChonk-Nano at Low without hart
+  (97.1 against 97.3) in 24% less time, on 31% less energy and 60% of the
+  weights. It writes 121K tokens for the 15 cells, against 315K.
+- **Muse Glimmer at Low** is the fastest (37 minutes, 25 Wh) but gives up
+  about 3 points on HumanEval and 5 on MMLU against Medium.
+- **hart** is Muse Glimmer's weak spot: at 52 tok/s, hart's long sessions
+  hit the time limit on HumanEval at every level and on Tetris at every
+  level (0 at High, 86 at Medium and Low). At Medium its MMLU answer file held
+  20 of the 40 answers (score 20). NemoChonk-Nano at Low is the only model
+  that completed all 18 cells.
+- **Qwen4-35B-A3B** is the fastest decoder but the least accurate: through
+  Aider and hart it scores 0 on HumanEval at High.
+
+**Speed probes** (raw API, 3 runs each)
+
+| | Muse Glimmer High | Medium | Low | NemoChonk-Nano Low | Qwen4-35B-A3B High | Qwen3.8-Flash-Next Medium |
+|---|---|---|---|---|---|---|
+| Decode probe | 51.9 tok/s | 50.1 tok/s | 52.1 tok/s | 139.5 tok/s | **222.9 tok/s** | 140.5 tok/s |
+| Prefill, 8K-token prompt | 689 tok/s | 638 tok/s | 664 tok/s | 3,392 tok/s | **5,890 tok/s** | 2,645 tok/s |
+| Energy per token, decode probe | 0.84 J | 0.77 J | 0.77 J | 0.30 J | **0.23 J** | 0.36 J |
+| MMLU (raw API), 3 runs | 98 · 98 · 95 | 95 · 95 · 95 | 92 · 90 · 88 | 95 · 95 · 95 | | |
+| MMLU time per run | 172–267 s | 51–55 s | **26–34 s** | 17–41 s | | |
+
+A dense 30B model reads all its weights for every token, so Muse Glimmer
+decodes 2.7–4.3× slower and uses 2–4× the energy per token. Its speed comes
+from writing fewer tokens. At BF16 (56 GB) the same setup decoded at 32 tok/s.
+
+**Harder tasks at High** (42 cells; Muse Glimmer at xhigh)
+
+| Task (raw API · raw+ · pi · opencode · Aider · hart) | Muse Glimmer | NemoChonk-Nano | Qwen4-35B-A3B |
+|---|---|---|---|
+| Function calling, terminal fix | 100 ×6 | 100 ×6 | 100 ×6 |
+| Code review | 100 ×6 | 100 ×6 | 100 · 100 · 100 · 100 · 29 · 100 |
+| Markdown compiler | 100 ×5 · 57 | 100 ×4 · 14 · 100 | 100 ×4 · 71 · 100 |
+| Agent Console | 100 ×5 · 0 | 100 ×5 · 86 | 100 ×6 |
+| Exercism editing | 75 · 100 · 100 · 100 · 75 · 100 | 75 · 75 · 100 · 100 · 75 · 100 | 75 · 75 · 100 · 100 · 50 · 75 |
+| RULER, 52K-token haystack | 100 ×6 | 100 ×6 | 100 ×6 |
+| Completed · accuracy | 40 / 42 · **98.8** | 41 / 42 · 96.1 | 41 / 42 · 95.2 |
+| Without hart | 35 / 35 · **98.6** | 35 / 35 · 95.4 | 34 / 35 · 94.9 |
+| Time (without hart) | 263 min (145) | 218 min (128) | **69 min (45)** |
+
+NemoChonk-Nano's Markdown through Aider is the refusal described in the
+section below, scored 14 under the corrected grader.
+
+**Tool changes found by this run** (benchtest `0efbc48`, `ecfab75`)
+
+- **DFlash drafters.** benchtest now serves a GGUF repo's `dflash-*.gguf`
+  with `--model-draft … --spec-type draft-dflash -ngld 99`, and no longer
+  counts the drafter as a second weight file.
+- **Low on llama.cpp.** Low sent only the thinking-off switch and
+  `--reasoning-budget 0`; Muse Glimmer's template has no thinking-off key and
+  this llama.cpp build ignored the budget, so the first Low run thought at
+  xhigh (24–38K reasoning characters per MMLU reply). Low now also sends
+  the template's `reasoning_effort: "low"` on every request, from raw API and
+  every agent; that run was discarded and the table above is the re-run
+  (2,750 characters). Qwen4-35B-A3B's earlier llama.cpp Low results came
+  from the old behaviour.
+
+**Caveats.** Muse Glimmer runs on llama.cpp and the others on OMLX, so
+engine and model are measured together. OMLX 0.8.6rc2 is a pre-release and
+NemoChonk-Nano a preview. One run per six-harness cell; the Qwen runs are
+from 2026-12-15/16 on the same engine build and Mac.
 
 ---
 
