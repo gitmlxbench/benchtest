@@ -306,6 +306,36 @@ class TestQa(unittest.TestCase):
         self.assertEqual(r["qa_score"], 100)
         self.assertIn("normalized over 70", r["qa_notes"])
 
+    def test_text_log_is_not_an_html_delivery(self):
+        # 2026-12-18: Aider wrote no page and said it had no file tools; its
+        # 5 KB session log was graded as a text artifact and scored 100
+        import tempfile as _t
+        log = ("Aider v0.86.2\n" + "thinking " * 400
+               + "\nI can't create markdown.html: no file-writing tools.\n")
+        with _t.TemporaryDirectory() as d:
+            p = self._html(d, log, "39bde5efd83d.txt")
+            r = qa.evaluate({"status": "done", "task_id": "markdown"}, p,
+                            "markdown.html")
+            self.assertLessEqual(r["qa_score"], 30)
+            self.assertIn("no HTML file", r["qa_notes"])
+            # same file, a task that asks for text: still a delivery
+            r = qa.evaluate({"status": "done"}, p, "review.md")
+            self.assertEqual(r["qa_score"], 100)
+
+    def test_html_task_still_passes_with_a_page(self):
+        import tempfile as _t
+        with _t.TemporaryDirectory() as d:
+            p = self._html(d, "<!DOCTYPE html><html><body>" + "x" * 6000
+                           + "</body></html>")
+            r = qa.evaluate({"status": "done"}, p, "tetris.html")
+        self.assertEqual(r["qa_score"], 100)
+
+    def test_server_names_each_task_artifact(self):
+        self.assertEqual(server.task_artifact("tetris"), "tetris.html")
+        self.assertEqual(server.task_artifact("markdown"), "markdown.html")
+        self.assertEqual(server.task_artifact("agentconsole"), "index.html")
+        self.assertIsNone(server.task_artifact("nope"))
+
 
 class TestSnapshotComplete(unittest.TestCase):
     def _mk(self, root, snap, shards=2):

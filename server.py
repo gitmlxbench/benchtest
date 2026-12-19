@@ -1433,6 +1433,11 @@ def resolve_start_cmd(fw_cfg, reasoning_level=None, slots=1):
             cmd.append(part)
     return cmd
 
+def task_artifact(task_id):
+    """The file a task asks for (tetris.html, review.md …), or None."""
+    return next((t.get("artifact") for t in TASKS if t["id"] == task_id), None)
+
+
 # 5 benchmark tasks — prompts that produce runnable/inspectable output.
 TASKS = [
     {"id": "tetris", "name": "HTML Tetris game", "artifact": "tetris.html",
@@ -6756,7 +6761,8 @@ def run_benchmark(req, manage_slot=True):
                                     row["tokens"] / row["latency"], 1)
                         row.update(qa.evaluate(row, os.path.join(
                             OUTPUT_DIR, row["output_url"].rsplit("/", 1)[-1])
-                            if row.get("output_url") else None))
+                            if row.get("output_url") else None,
+                            task_artifact(row.get("task_id"))))
                         # context fill % and effective-bandwidth estimate
                         if row.get("prompt_tokens") and cfg.get("ctx_tokens"):
                             row["ctx_fill_pct"] = round(
@@ -7100,7 +7106,8 @@ def run_benchmark_parallel(req):
         row["_text"] = r.get("_text", "")
         row.update(qa.evaluate(row, os.path.join(
             OUTPUT_DIR, row["output_url"].rsplit("/", 1)[-1])
-            if row.get("output_url") else None))
+            if row.get("output_url") else None,
+            task_artifact(row.get("task_id"))))
         cfg = FRAMEWORKS[fw]
         if row.get("prompt_tokens") and cfg.get("ctx_tokens"):
             row["ctx_fill_pct"] = round(

@@ -1,6 +1,6 @@
 """Reliability-only QA for benchmark cells — the deterministic half of the
 old quality gate, in its own file so the rest of the tool touches it with a
-single call (server.py: `row.update(qa.evaluate(row, path))`).
+single call (server.py: `row.update(qa.evaluate(row, path, expected))`).
 
 Design rules (learned from the flaky-gate era, 13 regressions):
 - NO probes, NO browsers, NO heuristics about how a game "should" look.
@@ -10,7 +10,8 @@ Design rules (learned from the flaky-gate era, 13 regressions):
 - Error cells score 0 — an error row is a failed delivery, by definition.
 
 Score components (100 max):
-  20  delivered     — artifact file exists and is non-empty
+  20  delivered     — artifact file exists and is non-empty (and is HTML
+                      when the task asks for an .html file)
   20  substantial   — size in a plausible range for a working app/report
   20  complete      — HTML closes (</html> present near the end); text
                       artifacts pass when long enough to be whole
@@ -56,8 +57,13 @@ def _self_test_result(text, path):
     return None
 
 
-def _artifact_checks(path, notes):
-    """(delivered, substantial, complete) as 0/1 for the artifact file."""
+def _artifact_checks(path, notes, expected=None):
+    """(delivered, substantial, complete) as 0/1 for the artifact file.
+    `expected` is the file the task asks for (e.g. tetris.html): when it is
+    an HTML file, a non-HTML artifact is not a delivery. An agent that wrote
+    no page leaves only its session log, and grading that log as a text
+    artifact gave refusals full marks (2026-12-18: NemoChonk/Aider said it
+    had no file tools and scored 100 on Markdown and Tetris)."""
     if not path or not os.path.isfile(path):
         notes.append("artifact: missing on disk")
         return 0, 0, 0
@@ -78,8 +84,13 @@ def _artifact_checks(path, notes):
     if size == 0:
         notes.append("artifact: empty file")
         return 0, 0, 0
-    delivered = 1
     is_html = bool(re.search(r"<html[\s>]|<!doctype html", body[:2000], re.I))
+    if not is_html and (expected or "").lower().endswith((".html", ".htm")):
+        notes.append(f"artifact: no HTML file — the task asks for "
+                     f"{os.path.basename(expected)}, the output is "
+                     f"{size} bytes of text")
+        return 0, 0, 0
+    delivered = 1
     if is_html:
         substantial = 1 if size >= 5000 else 0
         closed = body.rstrip()[-20:].lower().find("</html>") != -1 or \
@@ -98,7 +109,7 @@ def _artifact_checks(path, notes):
     return delivered, substantial, complete
 
 
-def evaluate(row, artifact_path=None):
+def evaluate(row, artifact_path=None, expected=None):
     """Return {qa_score, qa_notes} for one finished cell. Deterministic:
     same row + same artifact file always yield the same score."""
     notes = []
@@ -109,7 +120,8 @@ def evaluate(row, artifact_path=None):
     if grader:
         return grader(row, artifact_path)
 
-    delivered, substantial, complete = _artifact_checks(artifact_path, notes)
+    delivered, substantial, complete = _artifact_checks(artifact_path, notes,
+                                                        expected)
     earned = 20 * delivered + 20 * substantial + 20 * complete
     untruncated = 0 if row.get("truncated") else 10
     earned += untruncated
