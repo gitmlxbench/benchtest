@@ -6,6 +6,7 @@ number comes from a saved run file; the method behind each metric is in
 [METHODOLOGY.md](METHODOLOGY.md). Your Mac will differ — run it.
 
 - [Summary — which model, engine and harness wins](#summary--which-model-engine-and-harness-wins)
+- [NemoChonk-Nano-95B-A7B-Preview against Qwen4-35B-A3B and Qwen3.8-Flash-Next — OMLX 0.8.6rc2, single user (2026-12-18)](#nemochonk-nano-95b-a7b-preview-against-qwen4-35b-a3b-and-qwen38-flash-next--omlx-086rc2-single-user-2026-12-18)
 - [Qwen4-35B-A3B with the updated MTP head and OMLX 0.8.6rc2 — single user (2026-12-16)](#qwen4-35b-a3b-with-the-updated-mtp-head-and-omlx-086rc2--single-user-2026-12-16)
 - [Qwen4-35B-A3B on OMLX vs llama.cpp — single user (2026-12-05)](#qwen4-35b-a3b-on-omlx-vs-llamacpp--single-user-2026-12-05)
 - [Qwen4-35B-A3B vs Qwen3.8-Flash-Next — OMLX, single user (2026-12-04)](#qwen4-35b-a3b-vs-qwen38-flash-next--omlx-single-user-2026-12-04)
@@ -26,6 +27,8 @@ tools.
 | Qwen3.8-Flash-Next · OMLX · Medium | 114 tok/s | 92 · 96 | **98 · 96 · 96 · 96** | **96** | 0.60 J |
 | Qwen4-35B-A3B · OMLX · High | **147 tok/s** | 94 · 96 | 95 · 0 · 0 · 0 | 74 | **0.37 J** |
 | Qwen4-35B-A3B · OMLX 0.8.6rc2 · High · updated MTP head | **165 tok/s** | 95 · 97 | 91 · 100 · 0 · 0 | 88 | **0.33 J** |
+| NemoChonk-Nano-95B-A7B-Preview · OMLX 0.8.6rc2 · High | 91 tok/s | 86 · 99 | 99 · 96 · 99 · 99 | **96** | 0.49 J |
+| NemoChonk-Nano-95B-A7B-Preview · OMLX 0.8.6rc2 · Low | 91 tok/s | 97 · 97 | **99 · 98 · 96 · 96** | 94.5 | 0.46 J |
 | Qwen4-35B-A3B · llama.cpp · High | 98 tok/s | 95 · 94 | 96 · 0 · 94 · 91 | 87 | 0.47 J |
 
 **Verdict:** pick **Qwen3.8-Flash-Next** for quality — above all through
@@ -143,6 +146,105 @@ three tasks in the difference table; Qwen4-35B-A3B: Tetris, HumanEval, MMLU).
 The Qwen4-35B-A3B OMLX rows are the 2026-12-05 run; the 2026-12-04 run at the
 same level gave the same picture (149 tok/s, HumanEval raw API · raw+ 92 · 94,
 opencode · Aider · hart 0, MMLU 88).
+
+---
+
+## NemoChonk-Nano-95B-A7B-Preview against Qwen4-35B-A3B and Qwen3.8-Flash-Next — OMLX 0.8.6rc2, single user (2026-12-18)
+
+**At Low thinking, NemoChonk-Nano-95B-A7B-Preview is as accurate as
+Qwen3.8-Flash-Next and more accurate than Qwen4-35B-A3B, and it is the only
+one of the three that finished every cell through every harness.** It
+decodes at about 135 tok/s, against 223 for Qwen4-35B-A3B, but at Low it
+writes fewer tokens, so it finishes the same 18 cells 14% sooner than
+Qwen4-35B-A3B at High. Qwen3.8-Flash-Next is still the fastest. Thinking level
+matters more for this model than for the Qwen models: Low takes 41% less time
+than High for the same score.
+
+**Setup.** Same Mac, harnesses and sampler as the sections below; OMLX
+0.8.6rc2 (build 4251, a pre-release) for all three models. NemoChonk loads
+`mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp` (4-bit, built-in MTP
+head; 95B parameters, about 7B active; 55 GB of weights) at High, Medium and
+Low. Qwen4-35B-A3B (updated MTP head, 58 GB) at High and Qwen3.8-Flash-Next
+(100 GB) at Medium are the 2026-12-15 runs from the section below. Task limit
+30 minutes (45 for long tasks). Speed probes through the raw API, 3 runs
+each; the six-harness tasks one run per cell. The licence is Mistral's own
+"Mistral 5 Ecosystem Open-Weight License" — read it before you build on the
+model.
+
+**Tetris, HumanEval and MMLU through all six harnesses** (18 cells)
+
+| | NemoChonk · High | NemoChonk · Medium | **NemoChonk · Low** | Qwen4-35B-A3B · High | Qwen3.8-Flash-Next · Medium |
+|---|---|---|---|---|---|
+| Time for the 18 cells | 146 min | 115 min | 86 min | 100 min | **70 min** |
+| Output tokens | 623K | 517K | 358K | 753K | **335K** |
+| Energy | 98.0 Wh | 78.1 Wh | 60.1 Wh | 71.5 Wh | **55.3 Wh** |
+| Tetris, 6 harnesses | 100 ×6 · 21 min | 100 ×5, Aider 14 · 16 min | 100 ×6 · 13 min | 100 ×6 · 13 min | 100 ×6 · **8 min** |
+| HumanEval — raw API · raw+ | 86 · 99 | 99 · 98 | 97 · 97 | 95 · 97 (means of 3) | 95 · 96 (means of 3) |
+| HumanEval — pi · opencode · Aider · hart | 99 · 96 · 99 · 99 | 99 · 0 · 99 · 98 | **99 · 98 · 96 · 96** | 91 · 100 · 0 · 0 | 98 · 98 · 94 · 95 |
+| MMLU — mean of 6 harnesses | **96** | 79 (opencode: empty reply) | 94.5 | 88 | 94 |
+| Mean score, 18 cells | **97** | 82 | **97** | 84 | 97 |
+
+- **Low is the best NemoChonk level.** It scored as well as High (97 against
+  97) in 41% less time, on 39% less energy and 43% fewer tokens, and nothing
+  failed. Decode speed hardly changes with the level (130, 133 and 140 tok/s);
+  the time saved is reasoning not written.
+- **Against Qwen4-35B-A3B:** NemoChonk at Low finishes the same work 14%
+  sooner on 16% less energy, despite decoding 37% slower, because it writes
+  under half the tokens (358K against 753K). It also finishes HumanEval
+  through Aider and hart (96 · 96), where Qwen4-35B-A3B reaches its output
+  limit and scores 0 at High.
+- **Against Qwen3.8-Flash-Next:** the same accuracy (97 against 97) from
+  about half the weights (55 GB against 100 GB), but 22% more time and 9% more
+  energy.
+- **Medium was the least reliable level.** opencode compacted its context
+  while planning HumanEval and stopped without writing the solutions file (0),
+  then returned an empty reply on MMLU. Aider answered the Tetris task by
+  saying it had no file-writing tools (see the grader note below).
+- The Qwen rows' raw-API HumanEval figures are means of 3 runs, because the
+  six-harness runs each had a one-off low score (57 and 68) — see the section
+  below. The 18-cell mean uses the three-run means.
+
+**Speed probes** (raw API, 3 runs each)
+
+| | NemoChonk · High | Medium | Low | Qwen4-35B-A3B · High | Qwen3.8-Flash-Next · Medium |
+|---|---|---|---|---|---|
+| Decode probe | 130.4 tok/s | 132.9 tok/s | 139.5 tok/s | **222.9 tok/s** | 140.5 tok/s |
+| Prefill, 8K-token prompt | 3,391 tok/s | 3,390 tok/s | 3,392 tok/s | **5,890 tok/s** | 2,645 tok/s |
+| Energy per token, decode probe | 0.323 J | 0.308 J | 0.299 J | **0.234 J** | 0.364 J |
+| MMLU (raw API), 3 runs | 98 · 95 · 95 | 92 · 95 · 95 | 95 · 95 · 95 | | |
+| MMLU time per run | 94–211 s | 64–157 s | **17–42 s** | | |
+
+**Harder tasks at High** (NemoChonk 2026-12-18, Qwen4-35B-A3B 2026-12-16)
+
+| Task | NemoChonk: raw API · raw+ · pi · opencode · Aider · hart | Qwen4-35B-A3B: same order |
+|---|---|---|
+| Function calling (BFCL-style) | 100 · 100 · 100 · 100 · 100 · 100 | 100 · 100 · 100 · 100 · 100 · 100 |
+| Terminal: fix the report pipeline | 100 · 100 · 100 · 100 · 100 · 100 | 100 · 100 · 100 · 100 · 100 · 100 |
+| Code review: find 7 planted defects | 100 · 100 · 100 · 100 · **100** · 100 | 100 · 100 · 100 · 100 · 29 · 100 |
+| Markdown compiler + spec tests | 100 · 100 · 100 · 100 · 14 · 100 | 100 · 100 · 100 · 100 · 71 · 100 |
+| Agent Console (chat → agent, skills, MCP) | 100 · 100 · 100 · 100 · 100 · 86 | 100 · 100 · 100 · 100 · 100 · 100 |
+| Exercism editing (4 suites) | 75 · 75 · 100 · 100 · **75** · **100** | 75 · 75 · 100 · 100 · 50 · 75 |
+| RULER, 52K-token haystack | 100 · 100 · 100 · 100 · 100 · 100 | 100 · 100 · 100 · 100 · 100 · 100 |
+| Mean of 42 cells · time | **96** · 218 min | 95 · **69 min** |
+
+NemoChonk at High is slightly ahead on the harder tasks but takes about three
+times as long; its Agent Console through hart reached the 45-minute limit
+(86). The Markdown compiler and Agent Console found no "N/M passed" line in
+either model's pages, so both are scored on the artifact checks alone for
+both models.
+
+**Grader fix found by this run.** Twice, through Aider, NemoChonk wrote no
+file and replied that it had no file-writing tools (Markdown at High, Tetris
+at Medium). Aider's session log was then graded as a text artifact and scored
+100. benchtest now treats a text file as no delivery when the task asks for an
+HTML page (`f5dcdf4`); those two cells score 14, as a missing file does, and
+the tables above use 14. The same check marks two older Qwen4-35B-A3B Aider
+cells (2026-12-04, engine errors) that had scored 100; neither appears in
+these tables.
+
+**Caveats.** OMLX 0.8.6rc2 is a pre-release. NemoChonk is a preview build.
+One run per six-harness cell, so a single cell can be a one-off. The Qwen runs
+are three days older but on the same engine build and Mac.
 
 ---
 
