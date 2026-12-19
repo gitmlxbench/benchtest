@@ -1248,8 +1248,9 @@ def _draft_matches_model(fw_cfg):
 
 
 def _repo_mtp_head(fw_cfg):
-    """An MTP head shipped in the model's own GGUF repo (mtp-*.gguf, the
-    layout ggml-org, unsloth and most Qwen GGUF repos use): the head of the
+    """A draft head shipped in the model's own GGUF repo: an MTP head
+    (mtp-*.gguf, the layout ggml-org, unsloth and most Qwen GGUF repos use)
+    or a DFlash drafter (dflash-*.gguf, Muse Glimmer 1.5): the head of the
     same quant when there is one, else Q8_0, else the smallest. None when the
     repo has no finished head in the cache."""
     spec = fw_cfg.get("model", "")
@@ -1262,7 +1263,8 @@ def _repo_mtp_head(fw_cfg):
                        reverse=True):
         for dirpath, _d, files in os.walk(snap):
             for fn in files:
-                if fn.lower().startswith("mtp-") and fn.lower().endswith(".gguf"):
+                if fn.lower().startswith(("mtp-", "dflash-")) \
+                        and fn.lower().endswith(".gguf"):
                     p = os.path.join(dirpath, fn)
                     if os.path.isfile(p):      # symlink to a finished blob
                         heads.append((fn, p, os.path.getsize(p)))
@@ -1422,7 +1424,12 @@ def resolve_start_cmd(fw_cfg, reasoning_level=None, slots=1):
                 raise RuntimeError(
                     f"MTP draft head {fw_cfg['mtp_draft']} is not in the "
                     "cache yet — download it or clear mtp_draft")
-            if draft:
+            if draft and os.path.basename(draft).lower().startswith("dflash-"):
+                # a DFlash drafter is a small model of its own, not an MTP
+                # head: its own spec type, and its layers on the GPU too
+                cmd += ["--model-draft", draft, "--spec-type", "draft-dflash",
+                        "-ngld", "99"]
+            elif draft:
                 cmd += ["--model-draft", draft] + spec_flags
             elif gp and discovery.gguf_has_mtp(gp):
                 cmd += spec_flags

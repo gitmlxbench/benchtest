@@ -2976,6 +2976,17 @@ class TestGgufShards(unittest.TestCase):
                         ("M-Q8_0.gguf", 3)])
         self.assertEqual([x[0] for x in discovery.gguf_variants(d)], ["Q8_0"])
 
+    def test_dflash_drafter_is_not_a_weight_variant(self):
+        # Muse Glimmer 1.5: the drafter shares the model's quant name and
+        # was counted into its size (61 GB for a 56 GB model)
+        import discovery
+        d = self._repo([("Muse-Glimmer-1.5-30B-BF16.gguf", 3),
+                        ("dflash-Muse-Glimmer-1.5-30B-BF16.gguf", 1.5),
+                        ("mmproj-Muse-Glimmer-1.5-30B-BF16.gguf", 1.2)])
+        v = discovery.gguf_variants(d)
+        self.assertEqual([(x[0], x[2]) for x in v], [("BF16", 3.0)])
+        self.assertTrue(v[0][1].endswith("/Muse-Glimmer-1.5-30B-BF16.gguf"))
+
 
 class TestLlamacppMtp(unittest.TestCase):
     def _gguf(self, d, name, kv):
@@ -3121,6 +3132,19 @@ class TestDraftBelongsToModel(unittest.TestCase):
             cmd = server.resolve_start_cmd(cfg)
         self.assertEqual(cmd[3:5], ["--model-draft", "/h/mtp-Q8_0.gguf"])
 
+    def test_dflash_drafter_gets_its_own_spec_type(self):
+        from unittest import mock
+        cfg = {"model": "ggml-org/Muse-Glimmer-1.5-30B-GGUF:BF16",
+               "mtp_draft": "ggml-org/Qwen4-35B-A3B-GGUF:mtp-x.gguf",
+               "start_cmd": ["llama", "{hf_spec}", "{mtp_spec}"]}
+        with mock.patch.object(server, "_llamacpp_model_path", return_value="/m.gguf"), \
+                mock.patch.object(server, "_repo_mtp_head",
+                                  return_value="/h/dflash-M-BF16.gguf"):
+            cmd = server.resolve_start_cmd(cfg)
+        self.assertEqual(cmd[3:], ["--model-draft", "/h/dflash-M-BF16.gguf",
+                                   "--spec-type", "draft-dflash", "-ngld", "99"])
+        self.assertNotIn("draft-mtp", cmd)
+
 
 class TestRepoMtpHead(unittest.TestCase):
     """A GGUF repo that ships its MTP head as mtp-*.gguf needs no config:
@@ -3150,6 +3174,13 @@ class TestRepoMtpHead(unittest.TestCase):
         snap = self._repo(["mtp-Qwen4-35B-A3B-BF16.gguf", "mtp-Qwen4-35B-A3B-Q8_0.gguf"])
         got = server._repo_mtp_head({"model": "ggml-org/Qwen4-35B-A3B-GGUF:Q4_K_M"})
         self.assertEqual(got, os.path.join(snap, "mtp-Qwen4-35B-A3B-Q8_0.gguf"))
+
+    def test_dflash_drafter_is_found(self):
+        snap = self._repo(["Muse-Glimmer-1.5-30B-BF16.gguf",
+                           "dflash-Muse-Glimmer-1.5-30B-BF16.gguf",
+                           "mmproj-Muse-Glimmer-1.5-30B-BF16.gguf"])
+        got = server._repo_mtp_head({"model": "ggml-org/Muse-Glimmer-1.5-30B-GGUF:BF16"})
+        self.assertEqual(got, os.path.join(snap, "dflash-Muse-Glimmer-1.5-30B-BF16.gguf"))
 
     def test_no_head_in_repo(self):
         self._repo(["Qwen4-35B-A3B-Q8_0.gguf"])

@@ -382,8 +382,8 @@ def gguf_variants(cache_dir):
     """Runnable GGUF weight files in a cache entry, as (quant, path, size_gb).
 
     A GGUF-format repo (llama.cpp) stores one file per quant; the quant is
-    parsed from the file name. mmproj-*.gguf are vision projectors, not
-    weights, and sub-1 GB files (LoRA adapters, stubs) are ignored. A quant
+    parsed from the file name. mmproj-*.gguf are vision projectors and
+    mtp-*/dflash-*.gguf are draft heads, not weights, and sub-1 GB files (LoRA adapters, stubs) are ignored. A quant
     split into shards (-00001-of-00003) is one entry whose path is the FIRST
     shard (llama.cpp loads the rest itself) and only once every shard is in
     the cache: a download in progress links each shard as it completes, and
@@ -393,7 +393,8 @@ def gguf_variants(cache_dir):
         found = {}
         for dirpath, _dirnames, filenames in os.walk(snap):
             for fn in sorted(filenames):
-                if not fn.lower().endswith(".gguf") or fn.lower().startswith(("mmproj", "mtp-")):
+                if not fn.lower().endswith(".gguf") or fn.lower().startswith(
+                        ("mmproj", "mtp-", "dflash-")):
                     continue
                 shard = re.search(r"-(\d+)-of-(\d+)\.gguf$", fn)
                 stem = re.sub(r"-\d+-of-\d+(?=\.gguf$)", "", fn)
