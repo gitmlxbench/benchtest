@@ -3352,7 +3352,8 @@ class TestThinkingParity(unittest.TestCase):
                 server.call_chat("x", "p", {"reasoning_level": "low"})
             finally:
                 server.RUN_FLAG.clear()
-        self.assertEqual(seen.get("chat_template_kwargs"), {"enable_thinking": False})
+        self.assertEqual(seen.get("chat_template_kwargs"),
+                         {"enable_thinking": False, "reasoning_effort": "low"})
         self.assertIsInstance(seen.get("seed"), int)
 
     def test_medium_level_leaves_thinking_on(self):
@@ -3634,6 +3635,7 @@ class TestAgentThinkingOff(unittest.TestCase):
         text = open(p).read()
         self.assertIn("extra_body:", text)
         self.assertIn("enable_thinking: false", text)
+        self.assertIn('reasoning_effort: "low"', text)
         p = server.aider_model_settings(self.d, cfg, {"reasoning_level": "high"})
         self.assertNotIn("enable_thinking", open(p).read())
 
@@ -3642,7 +3644,9 @@ class TestAgentThinkingOff(unittest.TestCase):
         self.assertTrue(cmd[cmd.index("--model") + 1].endswith(":off"))
         m = json.load(open(os.path.join(server.PI_CONFIG_DIR, "models.json")))
         model = m["providers"]["bench"]["models"][0]
-        self.assertEqual(model["compat"]["thinkingFormat"], "qwen-chat-template")
+        self.assertEqual(model["compat"]["thinkingFormat"], "chat-template")
+        self.assertEqual(model["compat"]["chatTemplateKwargs"],
+                         {"enable_thinking": False, "reasoning_effort": "low"})
         self.assertTrue(model["reasoning"])
 
     def test_pi_output_cap_leaves_room_to_think(self):
@@ -3662,7 +3666,7 @@ class TestAgentThinkingOff(unittest.TestCase):
         c = json.load(open(os.path.join(xdg, "opencode", "opencode.json")))
         model = next(iter(c["provider"]["bench"]["models"].values()))
         self.assertEqual(model["options"]["chat_template_kwargs"],
-                         {"enable_thinking": False})
+                         {"enable_thinking": False, "reasoning_effort": "low"})
 
 
 class TestHartReportedArtifact(unittest.TestCase):
@@ -3832,8 +3836,10 @@ class TestEffortSwitch(unittest.TestCase):
         self.fw = next(iter(server.FRAMEWORKS))
 
     def test_levels(self):
+        # Low carries both switches: templates with an effort key but no
+        # enable_thinking (Muse Glimmer 1.5) otherwise ran at their xhigh
         self.assertEqual(server.request_template_kwargs({"reasoning_level": "low"}),
-                         {"enable_thinking": False})
+                         {"enable_thinking": False, "reasoning_effort": "low"})
         self.assertEqual(server.request_template_kwargs({"reasoning_level": "medium"}),
                          {"reasoning_effort": "medium"})
         self.assertEqual(server.request_template_kwargs({"reasoning_level": "high"}), {})

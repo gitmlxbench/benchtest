@@ -4874,7 +4874,13 @@ def agent_thinking_off(settings):
     return (settings or {}).get("reasoning_level") == "low"
 
 
-THINKING_OFF_KWARGS = {"enable_thinking": False}
+# Low: the thinking-off switch AND the template's lowest effort level.
+# Templates with an effort switch but no enable_thinking (Muse Glimmer 1.5)
+# ignored the switch and fell back to their default effort, xhigh: a
+# llama.cpp Low run thought 24-38K chars per MMLU reply (2026-12-19), and
+# that llama.cpp build ignored --reasoning-budget 0 for the model too.
+# Templates without the effort key ignore the extra entry.
+THINKING_OFF_KWARGS = {"enable_thinking": False, "reasoning_effort": "low"}
 # Medium sets the chat template's own effort switch on EVERY request, from
 # raw and from every agent. Qwen3.8's template defaults to
 # reasoning_effort "xhigh" ("think carefully ... consider plausible
@@ -4971,8 +4977,11 @@ def prep_pi(fw, temperature=0.7, thinking_off=False, effort=None, top_p=0.95,
                 # thinking off: pi sends chat_template_kwargs.enable_thinking
                 # =false for this format at thinking level "off" (the :off
                 # suffix below) — the same switch raw requests send
+                # (both switches, as chat_template_kwargs on every request:
+                # the qwen format sent enable_thinking alone)
                 **({"reasoning": True,
-                    "compat": {"thinkingFormat": "qwen-chat-template"}}
+                    "compat": {"thinkingFormat": "chat-template",
+                               "chatTemplateKwargs": dict(THINKING_OFF_KWARGS)}}
                    if thinking_off else
                    # Medium: the template's effort switch, sent as a plain
                    # chat_template_kwargs entry on every request
@@ -6018,8 +6027,9 @@ def _run_harness_inner(fw, harness, task_name, prompt, settings, task=None,
                    "--top-k", str(run_top_k(settings)),
                    "--seed", str(cell_seed(settings)),
                    *(["--no-thinking"] if agent_thinking_off(settings) else []),
-                   *(["--chat-template-kwargs", json.dumps(effort_kwargs(settings))]
-                     if effort_kwargs(settings) else []),
+                   *(["--chat-template-kwargs",
+                      json.dumps(request_template_kwargs(settings))]
+                     if request_template_kwargs(settings) else []),
                    prompt]
             env = dict(os.environ)
         else:
