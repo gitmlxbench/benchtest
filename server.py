@@ -1428,6 +1428,7 @@ def resolve_start_cmd(fw_cfg, reasoning_level=None, slots=1):
                 # a DFlash drafter is a small model of its own, not an MTP
                 # head: its own spec type, and its layers on the GPU too
                 cmd += ["--model-draft", draft, "--spec-type", "draft-dflash",
+                        "--spec-draft-n-max", str(DFLASH_DRAFT_N_MAX),
                         "-ngld", "99"]
             elif draft:
                 cmd += ["--model-draft", draft] + spec_flags
@@ -1439,6 +1440,14 @@ def resolve_start_cmd(fw_cfg, reasoning_level=None, slots=1):
         else:
             cmd.append(part)
     return cmd
+
+# DFlash drafts a 16-token block per pass; llama.cpp's default draft window
+# is 3 tokens. Measured on Muse Glimmer 1.5 Q8_0 (2026-12-20): window 15
+# doubled the decode probe but slowed reasoning-heavy work; window 7 kept
+# most of the probe gain and made every task set 13-25% faster at the same
+# accuracy (COMPARISONS.md).
+DFLASH_DRAFT_N_MAX = 7
+
 
 def task_artifact(task_id):
     """The file a task asks for (tetris.html, review.md …), or None."""

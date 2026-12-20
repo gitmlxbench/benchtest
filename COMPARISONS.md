@@ -6,6 +6,7 @@ number comes from a saved run file; the method behind each metric is in
 [METHODOLOGY.md](METHODOLOGY.md). Your Mac will differ — run it.
 
 - [Summary — which model, engine and harness wins](#summary--which-model-engine-and-harness-wins)
+- [Muse Glimmer 1.5 with a wider DFlash draft window (3 → 7 tokens) — llama.cpp, single user (2026-12-20)](#muse-glimmer-15-with-a-wider-dflash-draft-window-3--7-tokens--llamacpp-single-user-2026-12-20)
 - [Four models ranked: Muse Glimmer 1.5, NemoChonk-Nano, Qwen4-35B-A3B, Qwen3.8-Flash-Next — single user (2026-12-19)](#four-models-ranked-muse-glimmer-15-nemochonk-nano-qwen4-35b-a3b-qwen38-flash-next--single-user-2026-12-19)
 - [NemoChonk-Nano-95B-A7B-Preview against Qwen4-35B-A3B and Qwen3.8-Flash-Next — OMLX 0.8.6rc2, single user (2026-12-18)](#nemochonk-nano-95b-a7b-preview-against-qwen4-35b-a3b-and-qwen38-flash-next--omlx-086rc2-single-user-2026-12-18)
 - [Qwen4-35B-A3B with the updated MTP head and OMLX 0.8.6rc2 — single user (2026-12-16)](#qwen4-35b-a3b-with-the-updated-mtp-head-and-omlx-086rc2--single-user-2026-12-16)
@@ -32,6 +33,7 @@ tools.
 | NemoChonk-Nano-95B-A7B-Preview · OMLX 0.8.6rc2 · Low | 91 tok/s | 97 · 97 | **99 · 98 · 96 · 96** | 94.5 | 0.46 J |
 | Muse Glimmer 1.5 30B Q8_0 · llama.cpp + DFlash · High (xhigh) | 35 tok/s | 98 · **100** | **100 · 98 · 99** · 21 | 95.5 | 1.15 J |
 | Muse Glimmer 1.5 30B Q8_0 · llama.cpp + DFlash · Medium | 37 tok/s | 98 · 97 | 99 · 98 · 97 · 0 | 81 | 1.24 J |
+| Muse Glimmer 1.5 30B Q8_0 · llama.cpp + DFlash window 7 · Medium | 45 tok/s | 96 · 96 | 97 · 98 · 97 · — | 94.4 (5 harnesses) | 0.93 J |
 | Qwen4-35B-A3B · llama.cpp · High | 98 tok/s | 95 · 94 | 96 · 0 · 94 · 91 | 87 | 0.47 J |
 
 **Verdict:** pick **Qwen3.8-Flash-Next** for quality — above all through
@@ -149,6 +151,63 @@ three tasks in the difference table; Qwen4-35B-A3B: Tetris, HumanEval, MMLU).
 The Qwen4-35B-A3B OMLX rows are the 2026-12-05 run; the 2026-12-04 run at the
 same level gave the same picture (149 tok/s, HumanEval raw API · raw+ 92 · 94,
 opencode · Aider · hart 0, MMLU 88).
+
+---
+
+## Muse Glimmer 1.5 with a wider DFlash draft window (3 → 7 tokens) — llama.cpp, single user (2026-12-20)
+
+**A draft window of 7 makes Muse Glimmer 13–25% faster on the same work
+with the same accuracy, and saves 4–23% energy.** At Medium the 15
+HumanEval, MMLU and Tetris cells take **44 minutes instead of 59**, which
+makes Muse Glimmer at Medium the fastest of the four models ranked below,
+at the accuracy of NemoChonk-Nano at Low (97.1 against 97.3). benchtest now
+passes `--spec-draft-n-max 7` with every DFlash drafter.
+
+**Setup.** Same Mac (M5 Max, 128 GB), model
+(`ggml-org/Muse-Glimmer-1.5-30B-GGUF:Q8_0` with its DFlash-2 drafter),
+tasks, sampler (temperature 0.7) and time limits as the section below; the
+only change is the draft window. llama.cpp's default draft window is 3
+tokens; the DFlash drafter proposes a 16-token block per pass, and Meta's
+guide uses 15. Window 15 was tried first on the speed probes and HumanEval:
+it doubled the decode probe (51 → 121 tok/s) but made reasoning-heavy work
+slower (pi HumanEval 37 → 34 tok/s), because most of a long draft is
+rejected on reasoning text. Window 7 kept most of the probe gain and sped
+up every task. **hart is left out** of both sides: it ran out of time in
+most of Muse Glimmer's cells and is being dropped from benchtest runs (it
+returns as a candidate only if fixed); every figure below covers raw API,
+raw+, pi, opencode and Aider.
+
+| Muse Glimmer · level · task set (cells) | Completed | Accuracy: window 3 → 7 | Time: window 3 → 7 | Generation speed | Energy |
+|---|---|---|---|---|---|
+| High · HumanEval, MMLU, Tetris (15) | 15 / 15 both | 98.2 → **98.3** | 146 → **116 min** (−20%) | 34 → **41 tok/s** | 90.7 → **74.1 Wh** |
+| High · seven harder tasks (35) | 35 / 35 both | 98.6 → **98.6** | 145 → **117 min** (−19%) | 35 → **44 tok/s** | 99.4 → **76.1 Wh** |
+| **Medium · HumanEval, MMLU, Tetris (15)** | 15 / 15 both | 97.1 → **97.1** | 59 → **44 min** (−25%) | 34 → **45 tok/s** | 37.6 → **30.6 Wh** |
+| Low · HumanEval, MMLU, Tetris (15) | 15 / 15 both | 93.8 → **94.0** | 37 → **33 min** (−13%) | 35 → **46 tok/s** | 25.0 → **24.0 Wh** |
+
+| HumanEval (raw API · raw+ · pi · opencode · Aider), window 7 | Score | Time per cell |
+|---|---|---|
+| High | 99 · 99 · 99 · 98 · 98 | 635–1,325 s |
+| Medium | 96 · 96 · 97 · 98 · 97 | 254–489 s |
+| Low | 93 · 94 · 94 · 94 · 93 | 171–562 s |
+
+**Readout**
+
+- **Generation speed rises 20–34% on real work, not the 80–95% of the
+  decode probe** (51 → 92 tok/s at High, 50 → 92 at Medium, 52 → 100 at
+  Low). The probe writes predictable text; on reasoning, code and answers
+  the drafter's longer guesses are rejected more often. Per pass it now
+  lands about 4.7 tokens instead of 3.1, at an acceptance rate that drops
+  from about 68% to 43–53%.
+- **The gain depends on the task.** Tetris and function calling, which
+  are predictable code, generate 35–53% faster; code review and HumanEval
+  18–33%; the 64K long-context task not at all (prefill dominates it, and
+  prefill is unchanged at about 650–710 tok/s).
+- **Accuracy is unchanged within run-to-run noise.** HumanEval at Medium
+  and Low is 1 point lower (one or two of 164 problems), MMLU 1–2 points
+  higher; at temperature 0.7 single runs move that much.
+- **Low gains least** (−13% time) because this run wrote 16% more tokens
+  than the window-3 run; speed per token rose the most there (+34%).
+- **Energy per token** falls from about 1.1 J to 0.94 J at every level.
 
 ---
 

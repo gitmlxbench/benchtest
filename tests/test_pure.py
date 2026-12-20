@@ -3142,7 +3142,8 @@ class TestDraftBelongsToModel(unittest.TestCase):
                                   return_value="/h/dflash-M-BF16.gguf"):
             cmd = server.resolve_start_cmd(cfg)
         self.assertEqual(cmd[3:], ["--model-draft", "/h/dflash-M-BF16.gguf",
-                                   "--spec-type", "draft-dflash", "-ngld", "99"])
+                                   "--spec-type", "draft-dflash",
+                                   "--spec-draft-n-max", "7", "-ngld", "99"])
         self.assertNotIn("draft-mtp", cmd)
 
 
