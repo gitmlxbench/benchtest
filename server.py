@@ -2990,6 +2990,33 @@ def server_snapshot(fw):
     return None
 
 
+OMLX_FLUSH_S = 6.0   # OMLX flushes its usage counters every ~5 s
+
+
+def settled_snapshot(fw, timeout=20.0):
+    """A server snapshot taken once OMLX's counters have stopped moving.
+    OMLX 0.8.7 flushes a request's token counts before its prefill and
+    generation SECONDS: read right after a cell, the seconds lagged by one
+    request, so each probe's server speed was the previous one's (Qwen4
+    decode read 1,835 then 164.7 for runs that took 164.9 and 219.6 tok/s,
+    2026-12-20). Two reads a full flush interval apart that agree mean the
+    cell is fully counted, and the next cell's 'before' starts clean."""
+    snap = server_snapshot(fw)
+    if fw != "omlx" or not snap:
+        return snap
+    keys = ("prompt", "completion", "pre_s", "gen_s")
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        time.sleep(OMLX_FLUSH_S)
+        nxt = server_snapshot(fw)
+        if not nxt:
+            return snap
+        if all(nxt.get(k) == snap.get(k) for k in keys):
+            return nxt
+        snap = nxt
+    return snap
+
+
 def server_cell_delta(fw, before, after):
     """Per-cell server-side metrics from a before/after snapshot diff."""
     if not before or not after or before.get("kind") != after.get("kind"):
@@ -6737,7 +6764,7 @@ def run_benchmark(req, manage_slot=True):
                         en = cell_energy(cell_t0, time.time(), r.get("tokens"))
                         if en:
                             row["energy"] = en
-                        snap_after = server_snapshot(fw)
+                        snap_after = settled_snapshot(fw)
                         srv = server_cell_delta(fw, snap_before, snap_after)
                         if fw == "omlx" and snap_after and \
                                 not srv.get("server_tgs") and not srv.get("server_pp"):
@@ -7323,7 +7350,7 @@ def run_benchmark_parallel(req):
                     # per-user attribution is impossible with shared batching,
                     # so the delta is recorded as the phase aggregate
                     phase_t1 = time.time()      # before any metrics settle wait
-                    snap_after = server_snapshot(fw)
+                    snap_after = settled_snapshot(fw)
                     srv_phase = server_cell_delta(fw, snap_before, snap_after) or {}
                     if fw == "omlx" and snap_after and not srv_phase.get(
                             "server_tgs") and not srv_phase.get("server_pp"):

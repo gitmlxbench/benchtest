@@ -3980,3 +3980,24 @@ class TestMlxServeStallSignal(unittest.TestCase):
             snap = server.server_snapshot("mlxserve")
         self.assertEqual(snap["running"], 1)
         self.assertTrue(snap["counts_at_end"])
+
+
+class TestSettledSnapshot(unittest.TestCase):
+    """OMLX 0.8.7 flushes seconds after tokens: wait until counters agree."""
+
+    def test_waits_until_counters_stop_moving(self):
+        from unittest import mock
+        seq = [{"kind": "omlx", "prompt": 80, "completion": 4987, "pre_s": 0.1, "gen_s": 2.7},
+               {"kind": "omlx", "prompt": 80, "completion": 4987, "pre_s": 0.1, "gen_s": 30.2},
+               {"kind": "omlx", "prompt": 80, "completion": 4987, "pre_s": 0.1, "gen_s": 30.2}]
+        with mock.patch.object(server, "server_snapshot", side_effect=seq), \
+                mock.patch.object(server.time, "sleep"):
+            got = server.settled_snapshot("omlx")
+        self.assertEqual(got["gen_s"], 30.2)
+
+    def test_other_engines_read_once(self):
+        from unittest import mock
+        m = mock.Mock(return_value={"kind": "llamacpp"})
+        with mock.patch.object(server, "server_snapshot", m):
+            server.settled_snapshot("llamacpp")
+        self.assertEqual(m.call_count, 1)
