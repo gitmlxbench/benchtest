@@ -179,7 +179,10 @@ cut off by the time limit or the output-token cap, or as an error.
 many cells completed. hart is a custom agent that not everyone uses, so
 every figure is also given without it.
 
-**Tetris, HumanEval and MMLU** (18 cells; 15 without hart)
+**HumanEval, MMLU and Tetris** (18 cells; 15 without hart). Tetris scored
+100 for every model through every harness except hart time-outs, so it is
+counted in these totals but does not separate the models; the per-harness
+table below shows HumanEval and MMLU only.
 
 | Model · level | Completed | Accuracy | Without hart: completed · accuracy | Time | Time without hart | Energy without hart | Weights |
 |---|---|---|---|---|---|---|---|
